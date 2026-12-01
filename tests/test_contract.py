@@ -35,7 +35,7 @@ CHAT_RESPONSE_FIELDS = {
     "trace_id",
 }
 CONFIRM_RESPONSE_FIELDS = {"session_id", "created", "failed", "reply", "trace_id"}
-HEALTH_FIELDS = {"status", "llm_configured", "llm_model"}
+HEALTH_FIELDS = {"status", "llm_configured", "llm_model", "ocr_configured", "ocr_model", "db_writable"}
 ERROR_FIELDS = {"code", "message", "trace_id"}
 TRANSACTION_FIELDS = {"id", "amount", "category", "merchant", "occurred_at", "note", "source"}
 STATS_FIELDS = {"start", "end", "group_by", "total", "items"}

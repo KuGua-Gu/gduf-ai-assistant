@@ -1,0 +1,152 @@
+name: Compose smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compose-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Docker compose end-to-end (seed + OCR + persistence)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare env
+        run: cp .env.example .env
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build and start
+        run: docker compose up -d --build
+
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/health -o health.json; then
+              break
+            fi
+            sleep 2
+          done
+          cat health.json
+          python -c "import json; d=json.load(open('health.json')); assert d['status']=='ok', d; assert d['db_writable'] is True, d; print('health ok:', d)"
+
+      - name: Frontend served by backend
+        run: |
+          curl -fsS http://127.0.0.1:8000/ -o index.html
+          grep -q "记账" index.html
+          echo "frontend ok"
+
+      - name: Seed demo data (16 rows)
+        run: |
+          docker compose exec -T app python -m app.db.init_db | tee seed.txt
+          grep -q "新增 16 条" seed.txt
+
+      - name: Verify seed count
+        run: |
+          curl -fsS "http://127.0.0.1:8000/api/transactions?limit=200" -o tx.json
+          python -c "import json; d=json.load(open('tx.json')); assert d['count']==16, d['count']; print('seed count ok:', d['count'])"
+
+      - name: OCR upload -> chat -> confirm
+        run: |
+          curl -fsS -X POST http://127.0.0.1:8000/api/ocr/upload \
+            -F "file=@backend/samples/receipts/receipt-01.png" -o upload.json
+          cat upload.json
+          python -c "import json; d=json.load(open('upload.json')); assert len(d['image_id'])==32, d; print(d['image_id'])" > image_id.txt
+          IMAGE_ID=$(cat image_id.txt)
+          curl -fsS -X POST http://127.0.0.1:8000/api/chat \
+            -H "Content-Type: application/json" \
+            -d "{\"message\":\"识别这张小票\",\"image_id\":\"$IMAGE_ID\"}" -o chat.json
+          python - <<'PY'
+          import json
+          data = json.load(open("chat.json"))
+          assert data["confirm_required"] is True, data
+          assert data["pending_actions"], data
+          json.dump({"session_id": data["session_id"], "actions": data["pending_actions"]},
+                    open("confirm.json", "w"), ensure_ascii=False)
+          print("chat ok:", data["reply"][:50])
+          PY
+          curl -fsS -X POST http://127.0.0.1:8000/api/chat/confirm \
+            -H "Content-Type: application/json" --data-binary @confirm.json -o confirm-out.json
+          python -c "import json; d=json.load(open('confirm-out.json')); assert d['created']==1, d; print('confirm ok')"
+
+      - name: Restart and verify persistence
+        run: |
+          docker compose restart app
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/health -o health-after-restart.json; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS "http://127.0.0.1:8000/api/transactions?limit=200" -o tx-after-restart.json
+          python - <<'PY'
+          import json
+          tx = json.load(open("tx-after-restart.json"))
+          assert tx["count"] == 17, tx["count"]
+          print("persistence ok:", tx["count"], "transactions after restart")
+          PY
+          docker compose exec -T app sh -c 'ls /app/data/uploads | wc -l' | tee uploads.txt
+          python -c "n=int(open('uploads.txt').read().strip()); assert n>=1, n; print('upload file persisted:', n)"
+
+      - name: Recreate container and verify persistence
+        run: |
+          # 删除容器（保留 ./data 绑定挂载），再重新起，验证数据仍在
+          docker compose down
+          docker compose up -d
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/health -o health-after-recreate.json; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS "http://127.0.0.1:8000/api/transactions?limit=200" -o tx-after-recreate.json
+          python - <<'PY'
+          import json
+          tx = json.load(open("tx-after-recreate.json"))
+          assert tx["count"] == 17, tx["count"]
+          print("recreate persistence ok:", tx["count"], "transactions")
+          PY
+          docker compose exec -T app sh -c 'ls /app/data/uploads | wc -l' | tee uploads-after-recreate.txt
+
+      - name: Collect evidence
+        if: always()
+        run: |
+          docker compose ps > compose-ps.txt || true
+          docker compose logs app > compose-logs.txt || true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-smoke-evidence
+          path: |
+            health.json
+            health-after-restart.json
+            health-after-recreate.json
+            seed.txt
+            tx.json
+            tx-after-restart.json
+            tx-after-recreate.json
+            upload.json
+            chat.json
+            confirm-out.json
+            compose-ps.txt
+            compose-logs.txt
+          if-no-files-found: warn
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

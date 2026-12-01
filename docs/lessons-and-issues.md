@@ -15,6 +15,7 @@
 | 6 | 本机没有 Docker 环境 | 无法本地构建镜像 | 开发机未安装 Docker/WSL | 用 GitHub Actions 的 `Docker` workflow 做构建 + 健康检查 + 上传冒烟；`Dockerfile` 按标准布局可复现 | `.github/workflows/docker.yml`、`Dockerfile` |
 | 7 | 小票图片隐私 | 上传图片可能含个人信息 | 图片会落盘到 `data/uploads/` | 只存本地、不入 Git（`.gitignore` 覆盖 `data/`）；演示只用合成小票；接口限制 10MB 与 MIME | `.gitignore`、`api/ocr/upload` 校验 |
 | 8 | 上传文件伪装 | 改后缀的非图片文件也能通过 | 只看扩展名 | 增加文件头校验（PNG/JPEG/WEBP magic），并用分块读取限制大小 | `backend/app/api/ocr.py`、`test_ocr_upload.py` |
+| 9 | Windows 下 `pip install` 报 `UnicodeDecodeError` | 空目录复现时 `pip install -r requirements.txt` 直接失败（gbk 解码 0xae） | 旧版 pip 用系统 locale（GBK）解码带中文注释的 requirements 文件 | 把 `requirements.txt` 注释改为 ASCII，任何 locale 都能解析；同时在复现记录中注明 | `backend/requirements.txt`、`docs/docker-repro.md` |
 
 ## 2. 设计取舍
 
@@ -32,7 +33,7 @@
 | --- | --- | --- |
 | 前端自动化测试（Vitest/Playwright） | 未做 | 时间优先给了联调与 CI 构建；目前用 `frontend/README.md` 手工清单 + 后端契约测试兜底 |
 | 真实小票评测规模 | 仅 10 张合成样本 | 真实票据涉及隐私；后续可扩展到 50 张脱敏样本，并统计真实拍照准确率 |
-| 本机 Docker 换机复现 | 仅 CI 验证 | 开发机无 Docker；答辩前建议在有 Docker 的机器跑一次 `docker compose up --build` |
+| 本机 Docker 换机复现 | CI 已覆盖完整 compose 流程 | 开发机无 Docker；`Compose smoke` workflow 已覆盖构建、种子、OCR 确认、重启与删除容器重建后的持久化，证据见 `docs/docker-repro.md` |
 | 月度消费建议（功能文档 F5，扩展项） | 未实现 | 非 MVP 必做项；Agent 已有工具化基础，后续加 `get_monthly_advice` 工具与 `/api/advice` 即可 |
 | 语音录入 | 未做 | 题目只要求文本/图片；语音需要额外 ASR 依赖 |
 | 多用户与鉴权 | 未做 | 单机演示场景，README「已知问题」中已注明 |
