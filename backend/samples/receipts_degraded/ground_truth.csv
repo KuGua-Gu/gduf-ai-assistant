@@ -1,0 +1,6 @@
+image_id,merchant,amount,occurred_at,degradation,source_image
+degraded-01-blur,沙县小吃,106.30,2026-11-08,blur,receipt-01
+degraded-02-rotate,美团外卖,131.77,2026-11-10,rotate,receipt-02
+degraded-03-lowres,中国石化,149.19,2026-11-24,lowres,receipt-03
+degraded-04-jpeg,全家便利店,277.48,2026-11-24,jpeg,receipt-04
+degraded-05-shadow,中国石化,63.17,2026-11-23,shadow,receipt-05

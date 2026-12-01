@@ -90,7 +90,8 @@
 │           └── stubs.py            # 内存业务桩、OCR 桩（成员 1，供联调）
 ├── backend/samples/
 │   ├── demo_transactions.csv       # 示例账单数据（成员 2）
-│   └── receipts/                   # 合成小票样例 + ground_truth.csv（成员 4）
+│   ├── receipts/                   # 合成小票样例 + ground_truth.csv（成员 4）
+│   └── receipts_degraded/          # 拍照退化样例（模糊/倾斜/低分辨率/压缩/阴影，成员 4）
 ├── frontend/                       # 前端工程（成员 3）
 │   ├── package.json                # 依赖与脚本（dev / build / typecheck）
 │   ├── vite.config.ts              # 端口 5173、/api 代理到后端、手动分包
@@ -109,6 +110,8 @@
 ├── scripts/
 │   ├── demo_seed.py                # 示例账单导入脚本（成员 2）
 │   ├── make_receipt_samples.py     # 生成合成小票与标注（成员 4）
+│   ├── make_degraded_samples.py    # 生成拍照退化样本，做鲁棒性评测（成员 4）
+│   ├── mask_receipt_regions.py     # 真实小票脱敏（区域马赛克，成员 4）
 │   ├── check_vision.py             # 视觉模型连通性自检（成员 4）
 │   └── eval_ocr.py                 # OCR 准确率评测（成员 4）
 └── docs/
@@ -301,6 +304,13 @@ python scripts/make_receipt_samples.py
 
 # 配置 .env 后跑准确率评测（金额 ±0.01、商户包含、日期相等）
 python scripts/eval_ocr.py
+
+# 鲁棒性评测：合成拍照退化（模糊/倾斜/低分辨率/压缩/阴影），当前 5/5
+python scripts/make_degraded_samples.py
+python scripts/eval_ocr.py --dir backend/samples/receipts_degraded
+
+# 真实小票先脱敏（区域马赛克）再纳入评测
+python scripts/mask_receipt_regions.py --image raw.png --out backend/samples/receipts_real/real-01.png --box 20,30,300,40
 ```
 
 评测口径与当前结果见 [`docs/ocr-eval.md`](docs/ocr-eval.md)。

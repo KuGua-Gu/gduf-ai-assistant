@@ -55,7 +55,6 @@
 ## 第 3 页 · 效果、取舍与局限
 
 **标题**：实测结果与边界
-
 **评测**（2026-11-27 实测，模型 `glm-5.3-flash`）
 
 | 指标 | 结果 |
@@ -112,3 +111,44 @@
 - [ ] `.env` 已配 Key，`python scripts/check_vision.py` 通过
 - [ ] `python scripts/eval_ocr.py` 数字已填进第 3 页表格
 - [ ] 上述 3 页已合并进团队 PPT
+
+
+---
+
+## 第 4 页 · 复现与持久化证据
+
+**标题**：从空目录到重启后仍在
+
+**页面要点（左列：Compose 冒烟 7 步）**
+
+1. `docker compose up -d --build`（Node 构建前端 → Python 运行）
+2. `/api/health`：`status=ok`、`db_writable=true`
+3. `GET /`：前端由 FastAPI 托管
+4. 导入 16 条种子，`/api/transactions` 断言 16
+5. OCR：上传 → `/api/chat` → `/api/chat/confirm`，断言 `created=1`
+6. `docker compose restart` → 17 条、uploads 仍有文件
+7. `docker compose down` + `up` → 仍 17 条（删除容器、保留 `./data`）
+
+**右列：证据**
+
+- GitHub Actions → Compose smoke，run 46663998256（success）
+- artifact `compose-smoke-evidence`：health / seed / tx / upload / chat / confirm / ps / logs
+- `docs/docker-repro.md`：命令、预期输出、本地复现记录
+
+**复现数字**
+
+- 空目录克隆：种子 16 → 记账/预算/OCR 确认 → 18 条
+- 重启进程：18 条 + uploads 1 个文件仍在
+- Docker：重启 17 条；删容器重建 17 条
+- 拍照退化（模糊/倾斜/低分辨率/压缩/阴影）：5/5
+
+**口播（40 秒）**
+
+> 评审按 README 就能从零复现。Docker 这条链路由 CI 每次自动跑：构建、导入种子、OCR 确认，然后重启容器、删除容器重建，数据都还在——这是我们“可复现”的硬证据。
+
+## 答辩演示补充（可选）
+
+如果评委问到“真实拍照效果”，如实说明：
+
+- 合成小票 10/10；拍照退化（模糊/倾斜/低分辨率/压缩/阴影）5/5；
+- 真实票据需先脱敏（`scripts/mask_receipt_regions.py`），目前未纳入评测，是已知局限。
