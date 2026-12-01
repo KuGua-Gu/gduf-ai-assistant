@@ -34,6 +34,18 @@ def _configure_logging(level: str) -> None:
     )
 
 
+def _db_writable(db_path: Path) -> bool:
+    """探测数据库所在目录是否可写（容器卷权限是最常见的部署问题）。"""
+    try:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        probe = db_path.parent / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
 def create_app() -> FastAPI:
     """创建应用实例，注册路由、CORS 与统一错误格式。"""
     settings = get_settings()
@@ -62,6 +74,9 @@ def create_app() -> FastAPI:
             "status": "ok",
             "llm_configured": settings.llm_configured,
             "llm_model": settings.llm_model,
+            "ocr_configured": settings.vision_configured,
+            "ocr_model": settings.vision_model or None,
+            "db_writable": _db_writable(settings.resolved_db_path),
         }
 
     @app.exception_handler(AgentError)

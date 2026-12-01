@@ -139,8 +139,13 @@
 | `status` | string | 固定 `ok` |
 | `llm_configured` | bool | 是否配置了可用 `LLM_API_KEY`（占位值 `sk-your...` 视为未配置） |
 | `llm_model` | string | 当前配置的模型名，默认 `deepseek-chat` |
+| `ocr_configured` | bool | 是否配置了可用视觉模型（`VISION_API_KEY` + `VISION_MODEL`） |
+| `ocr_model` | string \| null | 当前视觉模型名，未配置为 `null` |
+| `db_writable` | bool | 数据库目录是否可写（容器卷权限检查） |
 
-`llm_configured = false` 时 Agent 运行在离线规则模式，接口仍可用，但理解能力有限。
+`llm_configured = false` 时 Agent 运行在离线规则模式，接口仍可用，但理解能力有限；
+`ocr_configured = false` 时图片识别退回固定桩结果（沙县小吃 25.00 元），仅用于演示链路；
+`db_writable = false` 通常意味着 `./data` 卷没有写权限，需要检查 compose 挂载与宿主机目录权限。
 
 ---
 

@@ -183,7 +183,7 @@ uvicorn app.main:app --reload --port 8000
 未配置 `LLM_API_KEY` 时应用仍可正常启动，Agent 自动降级为离线规则模式，此时健康检查返回：
 
 ```json
-{"status": "ok", "llm_configured": false, "llm_model": "deepseek-chat"}
+{"status":"ok","llm_configured":false,"llm_model":"deepseek-chat","ocr_configured":false,"ocr_model":null,"db_writable":true}
 ```
 
 运行时会自动创建 `data/` 目录与 SQLite 文件（Agent 会话记忆表与业务账单表）。
@@ -221,7 +221,8 @@ curl http://127.0.0.1:8000/api/health
 - 端口：容器内 8000，映射 `8000:8000`；
 - 数据卷：`./data:/app/data`，SQLite 与上传的小票都在里面，重建容器不丢；
 - 环境变量：`docker-compose.yml` 通过 `env_file: .env` 注入，仓库只提交 `.env.example`；
-- 健康检查：镜像内置 `GET /api/health` 探针（30s 间隔）。
+- 健康检查：镜像内置 `GET /api/health` 探针（30s 间隔）；
+- **Compose 冒烟**：`.github/workflows/compose-smoke.yml` 会在 PR/push 时自动构建、导入 16 条种子、跑 OCR 上传→对话→确认，并验证 **重启 / 删除容器重建后数据仍在**；步骤与证据见 [`docs/docker-repro.md`](docs/docker-repro.md)。
 
 只用 Docker、不用 compose：
 
@@ -322,7 +323,7 @@ pytest tests/test_ocr_upload.py tests/test_ocr_service.py --mock-llm
 pytest tests/test_agent.py --live
 ```
 
-离线结果为 **89 passed, 1 skipped**（30 条评测集 + Agent/契约/兜底测试 + 8 项 SQLite 业务单测 + 6 项业务 API 测试 + 3 项示例数据导入测试 + 6 项 OCR 上传测试 + 12 项 OCR 识别测试通过；真实模型评测项按设计跳过）。`--live` 只跑 30 条评测集，按意图一致率统计并生成报告，通过率阈值 50%。
+离线结果为 **92 passed, 1 skipped**（30 条评测集 + Agent/契约/兜底测试 + 8 项 SQLite 业务单测 + 6 项业务 API 测试 + 3 项示例数据导入测试 + 6 项 OCR 上传测试 + 12 项 OCR 识别测试 + 3 项健康检查测试通过；真实模型评测项按设计跳过）。`--live` 只跑 30 条评测集，按意图一致率统计并生成报告，通过率阈值 50%。
 
 ### CI 与手动 Live 评测
 
@@ -354,7 +355,7 @@ pytest tests/test_agent.py --live
 - **前端待补自动化测试**：聊天、账单、统计、预算四页已实现并可联调，但尚无 Vitest/Playwright 用例，回归依赖 `frontend/README.md` 的手工清单。
 - **小票上传已联调**：前端已对接 `POST /api/ocr/upload`（预校验 JPG/PNG/WEBP 与 10MB 上限），上传 → 识别 → 确认链路已走通；配置 `VISION_API_KEY` 后为真实识别，未配置时退回固定样例桩。
 - **OCR 依赖外部视觉模型**：配置 `VISION_API_KEY` / `VISION_MODEL` 后走真实识别；未配置时自动退回 `StubOcrService`（固定样例，便于无 Key 演示），此时识别结果不来自上传图片。
-- **Docker 镜像待验证**：`Dockerfile` / `docker-compose.yml` 已提供，`.github/workflows/docker.yml` 会在 CI 中构建并对 `/api/health`、`/api/ocr/upload` 做冒烟；本机无 Docker 环境时以 CI 结果为准。
+- **Docker 镜像与持久化验证在 CI**：`Docker` workflow 构建镜像并冒烟 `/api/health`、`/api/ocr/upload`；`Compose smoke` workflow 额外验证“导入 16 条种子 → OCR 确认 → 重启/重建容器后数据仍在”。本机无 Docker 环境时以 CI 结果与 `docs/docker-repro.md` 为准。
 - **live 评测需自备 Key**：`--live` 依赖 `.env` 中的真实模型配置，未配置时测试自动跳过。
 
 ## 团队分工
@@ -380,6 +381,7 @@ pytest tests/test_agent.py --live
 - OCR 答辩 PPT（3 页，可并入团队 PPT）：[`docs/assets/ocr-slides.pptx`](docs/assets/ocr-slides.pptx)
 - 前后端联调截图（上传小票 → 确认卡片 → 入账）：[`docs/assets/ocr-integration.png`](docs/assets/ocr-integration.png)
 - 问题与解决记录、未完成项：[`docs/lessons-and-issues.md`](docs/lessons-and-issues.md)
+- 复现记录（空目录 + Docker 持久化证据）：[`docs/docker-repro.md`](docs/docker-repro.md)
 - 团队贡献矩阵与 Git 作者核对：[`docs/team-contributions.md`](docs/team-contributions.md)
 - 最终交付检查清单与仓库审计结果：[`docs/final-delivery-checklist.md`](docs/final-delivery-checklist.md)
 - 团队答辩 PPT（14 页，含整体目录/架构/Agent/可靠性/总结）：[`docs/assets/team-slides.pptx`](docs/assets/team-slides.pptx)
