@@ -9,7 +9,26 @@
 
 项目同时打通了小票/支付截图链路：前端上传图片拿到 `image_id` 后随消息提交，Agent 调用 OCR 服务生成草稿，识别缺失的字段会先追问。对套现、伪造流水、代借贷款等越界请求，Agent 在进入模型前直接拒绝。
 
-当前仓库已完成可独立运行的 **Agent 核心 + HTTP 接口契约**：未配置模型 Key 时自动降级为离线规则模式，仍然可以完整演示记账、确认、查账、预算与拒绝链路。
+当前仓库是**可完整运行的全栈应用**：Agent 核心、SQLite 业务层、React 前端、OCR 服务与容器化部署均已合入 `main`，四条链路都能端到端演示。未配置模型 Key 时自动降级为离线规则模型 + OCR 桩，评审现场不依赖外网额度也能跑通全流程。
+
+## 四项 MVP 与交付状态
+
+| MVP | 用户路径 | 实现位置 | 状态 |
+| --- | --- | --- | --- |
+| ① 自然语言记账 | 「午饭 25」→ 确认卡片 → 确认入账 | `agent/orchestrator.py`、`agent/tools.py`、`api/chat.py` | 已验证：含多笔、AA、相对日期、缺字段追问 |
+| ② 小票/截图记账 | 上传图片 → OCR 草稿 → 修正 → 确认入账（`source="ocr"`） | `api/ocr.py`、`services/ocr_service.py`、前端上传 | 已验证：合成小票 10/10（金额/商户/日期三项全对） |
+| ③ 消费统计与图表 | 「这个月餐饮花了多少」/ 账单页筛选 / 分类饼图与趋势图 | `get_stats`、`api/stats.py`、`api/transactions.py`、ECharts | 已验证：统计数字来自 SQL，前端可视化 |
+| ④ 预算管理 | 「这个月吃饭预算 1500」→ 查询剩余与超支提醒 | `set_budget`、`get_budget_status`、`api/budgets.py` | 已验证：类别/总额预算、余额与超支状态 |
+
+## 评审快速启动（三条路线）
+
+| 路线 | 适用场景 | 命令 |
+| --- | --- | --- |
+| Docker 一键（推荐） | 评委机无 Python/Node，只要 Docker | `cp .env.example .env` → `docker compose up --build` → 打开 <http://127.0.0.1:8000> |
+| 本地全栈 | 现场演示与调试 | `pip install -r backend/requirements.txt` → `cd backend && uvicorn app.main:app --port 8000`；另开终端 `cd frontend && npm ci && npm run dev` → <http://localhost:5173> |
+| 无 Key 降级 | 现场无网络/无额度 | 跳过 `.env` 中的 Key，直接启动；Agent 走规则模型、OCR 走桩，`/api/health` 返回 `llm_configured:false` |
+
+评审前可按 [`docs/final-delivery-checklist.md`](docs/final-delivery-checklist.md) 的 10 分钟检查表逐项确认。
 
 ## 技术栈
 
@@ -18,7 +37,7 @@
 | 语言 / 运行时 | Python 3.11 部署基线，本地已验证 3.14.2 |
 | Web 框架 | FastAPI 0.115 + Uvicorn 0.34 |
 | 数据校验 / 配置 | Pydantic 2.12 + pydantic-settings |
-| 存储 | SQLite（Agent 会话记忆已落地；业务账单表由成员 2 接入） |
+| 存储 | SQLite（Agent 会话记忆 + 业务账单/预算表，WAL 模式；单文件零运维） |
 | 大模型 | OpenAI 兼容协议，可切换 DeepSeek / 智谱 GLM / 通义千问（openai SDK 1.59） |
 | 测试 | pytest 8.3 |
 | 前端 | React 18 + TypeScript 5 + Vite 6 + ECharts 5 + Tailwind 3 + axios（成员 3 已交付） |
@@ -340,12 +359,14 @@ pytest tests/test_agent.py --live
 
 ## 团队分工
 
-| 成员 | 负责模块 | 具体职责 | 交付物 |
-| --- | --- | --- | --- |
-| 成员 1（我） | Agent 核心 | 编排器、工具层、LLM 客户端、多轮记忆、Prompt、越界识别、异常兜底、HTTP 接口与契约定义、30 条评测集 | `backend/app/agent/*`、`backend/app/api/*`、`backend/app/main.py`、`backend/app/config.py`、`backend/app/services/contracts.py`、`tests/*`、本 README 与 `docs/*` |
-| 成员 2 | 业务与数据 | 账单/预算表设计，SQLite 落库，统计与预算 SQL，实现 `TransactionService` 协议；保证确认入账、查询统计、预算状态与契约一致 | `backend/app/services/transaction_service.py`（`SqliteTransactionService`）及数据初始化逻辑 |
-| 成员 3 | 前端交互 | React 聊天界面、确认卡片、账单列表与 ECharts 统计图；处理 `session_id`、`pending_actions` 回传与错误提示 | `frontend/`（工程、页面组件、`frontend/README.md`）与 `docs/handoff-member3.md` |
-| 成员 4 | OCR 与工程 | 图片上传与 OCR 识别，实现 `OcrService` 协议并输出 `OcrResult`；容器化与部署、演示环境保障 | `backend/app/services/ocr_service.py`（`ReceiptOcrService`）、Dockerfile 与部署配置 |
+| 成员 | 姓名 / GitHub | 负责模块 | 关键交付 | 主要 PR |
+| --- | --- | --- | --- | --- |
+| 成员 1 | 陈志恒 · [@czh1009](https://github.com/czh1009) | Agent 核心、整体集成与交付 | 编排器、工具层、LLM 客户端、多轮记忆、Prompt、越界识别、异常兜底、HTTP 接口与契约、30 条评测集、CI、README 与交付文档 | [#1](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/1) [#2](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/2) [#3](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/3) |
+| 成员 2 | 古晁诚 · [@KuGua-Gu](https://github.com/KuGua-Gu) | 业务与数据 | 账单/预算表结构、`SqliteTransactionService`、统计/账单/预算 REST 接口、示例数据幂等导入 | [#4](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/4) |
+| 成员 3 | 李少杰 · [@LiSJie11223](https://github.com/LiSJie11223) | 前端交互 | 对话/账单/统计/预算四页、确认卡片、ECharts 图表、前端构建与静态托管对接 | [#5](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/5) [#10](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/10) |
+| 成员 4 | 罗勇彬 · [@20miaomiao20](https://github.com/20miaomiao20) | OCR 与工程 | 视觉 OCR 服务与上传接口、合成小票评测 10/10、Docker/Compose 与镜像 CI、前端 `lib` 修复、文档材料 | [#6](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/6) [#7](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/7) [#8](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/8) [#9](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/9) |
+
+逐 PR 的改动范围、Git 作者身份核对与贡献说明见 [`docs/team-contributions.md`](docs/team-contributions.md)。
 
 ## API 与文档
 
@@ -359,6 +380,9 @@ pytest tests/test_agent.py --live
 - OCR 答辩 PPT（3 页，可并入团队 PPT）：[`docs/assets/ocr-slides.pptx`](docs/assets/ocr-slides.pptx)
 - 前后端联调截图（上传小票 → 确认卡片 → 入账）：[`docs/assets/ocr-integration.png`](docs/assets/ocr-integration.png)
 - 问题与解决记录、未完成项：[`docs/lessons-and-issues.md`](docs/lessons-and-issues.md)
+- 团队贡献矩阵与 Git 作者核对：[`docs/team-contributions.md`](docs/team-contributions.md)
+- 最终交付检查清单与仓库审计结果：[`docs/final-delivery-checklist.md`](docs/final-delivery-checklist.md)
+- 团队答辩 PPT（14 页，含整体目录/架构/Agent/可靠性/总结）：[`docs/assets/team-slides.pptx`](docs/assets/team-slides.pptx)
 - 在线接口文档：启动后访问 `http://127.0.0.1:8000/docs`
 
 ## 密钥安全说明

@@ -58,7 +58,7 @@ jobs:
       TZ: Asia/Shanghai
       PYTHONUTF8: "1"
       LLM_BASE_URL: ${{ secrets.LLM_BASE_URL || 'https://open.bigmodel.cn/api/paas/v4' }}
-      LLM_MODEL: ${{ secrets.LLM_MODEL || 'glm-4.6v' }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL || 'glm-5.3-flash' }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
     steps:
       - name: Checkout

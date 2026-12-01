@@ -1,0 +1,81 @@
+# 最终交付检查清单与仓库审计
+
+> 负责人：成员 1（整体集成与最终交付）  
+> 审计时间：2026-11-30，对象：`main`（`a006d72`）  
+> 结论：**可以交付**。仓库为 public、默认分支 `main`、无密钥/数据库/缓存入库；离线回归 89 passed、1 skipped。
+
+## 1. 交付物清单
+
+| 类别 | 交付物 | 位置 | 状态 |
+| --- | --- | --- | --- |
+| 代码 | FastAPI 后端（Agent / 业务 / OCR） | `backend/` | 已完成，`main` 可运行 |
+| 代码 | React 前端（对话/账单/统计/预算） | `frontend/` | 已完成，CI 构建通过 |
+| 工程 | Docker 镜像与 Compose | `Dockerfile`、`docker-compose.yml` | 已完成，CI 冒烟验证 |
+| 文档 | 根 README（全栈启动与评审路线） | `README.md` | 已完成 |
+| 文档 | 接口契约 | `docs/api-contract.md` | 已完成 |
+| 文档 | Agent 设计与答辩稿 | `docs/agent-design.md`、`docs/agent-slides.md` | 已完成 |
+| 文档 | OCR 评测与答辩稿 | `docs/ocr-eval.md`、`docs/ocr-slides.md` | 已完成 |
+| 文档 | 问题与解决记录 | `docs/lessons-and-issues.md` | 已完成 |
+| 文档 | 贡献矩阵与作者核对 | `docs/team-contributions.md` | 已完成 |
+| 文档 | 本检查清单 | `docs/final-delivery-checklist.md` | 已完成 |
+| 答辩 | 团队 PPT（14 页） | `docs/assets/team-slides.pptx` | 已完成 |
+| 答辩 | OCR 分册 PPT（3 页，可追加） | `docs/assets/ocr-slides.pptx` | 已完成 |
+| 证据 | 前后端联调截图 | `docs/assets/ocr-integration.png` | 已完成 |
+| 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 89 passed、1 skipped |
+| 证据 | 真实模型评测 | `tests/live_report.md`（本地生成，不入库） | 30/30（`glm-5.3-flash`） |
+| 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10 |
+
+## 2. 仓库审计结果
+
+| 检查项 | 方法 | 结果 |
+| --- | --- | --- |
+| 仓库可见性 | 未登录浏览器访问仓库与 PR 页 | **public**，PR #1–#10 均可匿名查看 |
+| 默认分支 | `git branch -a`、`origin/HEAD` | `main`（本地与远端一致，最新 `a006d72`） |
+| 密钥入库 | `git grep -nE 'sk-[A-Za-z0-9]{16,}|<历史 Key 片段>'` | **无命中** |
+| 环境变量文件 | `git ls-files` 检查 `.env` | 仅 `.env.example` 入库，`.env` 被忽略 |
+| 数据库/缓存 | `git ls-files` 检查 `*.db`、`__pycache__`、`.pytest_cache`、`node_modules`、`dist/` | **均未入库** |
+| 二进制体积 | `git ls-tree -r -l` 查 > 2MB 文件 | **无**（最大为小票样例与截图，均在 MB 以内） |
+| 忽略规则 | `.gitignore` | 覆盖 `.env`、`data/`、`*.db`、`node_modules/`、`frontend/dist/`、`tests/live_report.md`；并含 `!frontend/src/lib/` 例外 |
+| CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（类型检查与构建）、`docker.yml`（镜像与健康检查） |
+| 测试基线 | `pytest tests -q --mock-llm` | 89 passed、1 skipped（约 8 秒） |
+| 前端构建 | `npm ci && npm run build`（CI） | 通过 |
+| Docker | `docker build` + `/api/health` + 上传冒烟（CI） | 通过；本机无 Docker，以 CI 为准 |
+| OCR 隐私 | `data/uploads/` 是否入库 | 未入库；演示只用合成小票 |
+
+复现命令：
+
+```bash
+git ls-files | grep -E '(^|/)\.env$|\.db$|__pycache__|node_modules|\.pytest_cache'
+git grep -nE 'sk-[A-Za-z0-9]{16,}'
+git ls-tree -r -l HEAD | awk '$4 > 2000000'
+pytest tests -q --mock-llm
+```
+
+## 3. 评审前 10 分钟检查表
+
+- [ ] `git checkout main && git pull`，确认本地与 `origin/main` 一致
+- [ ] `pytest tests -q --mock-llm` 显示 89 passed、1 skipped
+- [ ] `.env` 已配置（或明确走无 Key 降级路线），`GET /api/health` 返回 `status: ok`
+- [ ] 后端启动：`cd backend && uvicorn app.main:app --port 8000`
+- [ ] 前端启动：`cd frontend && npm run dev`（或已 `npm run build` 由 FastAPI 托管 `dist`）
+- [ ] 打开 <http://localhost:5173>，新建会话，界面无报错
+- [ ] 演示数据：需要多条账单时先执行 `python -m app.db.init_db`（幂等）
+- [ ] OCR 演示：`VISION_API_KEY` 已配置则用真实识别；否则提前说明会退回桩
+- [ ] 网络兜底：模型超时直接切离线规则模式，话术已写入 `docs/agent-slides.md`
+- [ ] 截图与 PPT：`docs/assets/team-slides.pptx`、`docs/assets/ocr-integration.png` 可离线打开
+
+## 4. 已知风险与兜底
+
+| 风险 | 触发条件 | 兜底 |
+| --- | --- | --- |
+| 模型超时/限流 | 现场网络差或免费额度耗尽 | 未配 Key 或调用失败时自动降级规则模型，流程仍可完整演示 |
+| 视觉模型不可用 | 未配 `VISION_API_KEY` | 自动退回 `StubOcrService`，固定样例但仍走「上传 → 草稿 → 确认」链路 |
+| 前端依赖未安装 | 现场首次拉仓库 | 优先用 Docker 路线；或提前执行 `npm ci` |
+| Docker 不可用 | 评委机无 Docker | 改用本地全栈路线，README 已给出命令 |
+| 数据被上一次演示污染 | 重复运行演示 | `DELETE /api/chat/session/{id}` 新建会话；或删除 `data/*.db` 后重启 |
+| 截图/PPT 打不开 | 现场无 Office | PPTX 可由 WPS/Office 打开；同时保留 `docs/agent-slides.md` 纯文本稿 |
+
+## 5. 可选清理项（不影响交付）
+
+- 已合并的远端分支（`feature/agent-core`、`feat/agent-hardening`、`feat/member3-frontend`、`feat/transaction-service`、`feat/ocr`、`docs/*`、`fix/*`）可在 GitHub 上删除，保持分支列表干净。
+- 本地 `.pytest_cache/`、`data/`、`.tmp/`、`.screenshots/` 均为忽略文件，不建议提交。
