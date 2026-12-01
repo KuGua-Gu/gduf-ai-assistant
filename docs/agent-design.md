@@ -171,7 +171,7 @@ System prompt 由 `agent/prompts.py` 的 `build_system_prompt(today, weekday)` �
 
 双模式：
 
-- **mock（离线）**：`pytest tests/test_agent.py --mock-llm`。使用 `RuleBasedLLM` 与内存业务桩，不联网、不写生产库；除 30 条用例外，还覆盖确认闭环、澄清合并、追问上限、OCR 草稿、越界拒绝、模型不可用、输出格式异常、上下文超长、工具执行失败、工具调用上限、工具参数校验、记忆压缩、API 契约。当前结果 53 passed、2 skipped（含 `test_contract.py` 的跨成员契约测试；成员 2 业务实现与真实模型评测项按设计跳过）。离线 30 条评测集当前通过率 30/30（100%），无失败用例；真实模型（glm-4.6v）实测意图通过率 30/30（100%），报告见 `tests/live_report.md`。
+- **mock（离线）**：`pytest tests/test_agent.py --mock-llm`。使用 `RuleBasedLLM` 与内存业务桩，不联网、不写生产库；除 30 条用例外，还覆盖确认闭环、澄清合并、追问上限、OCR 草稿、越界拒绝、模型不可用、输出格式异常、上下文超长、工具执行失败、工具调用上限、工具参数校验、记忆压缩、API 契约。全仓离线回归 `pytest tests -q --mock-llm` 当前结果 **89 passed、1 skipped**（含跨成员契约、SQLite 业务层、业务 REST、示例数据导入与 OCR 上传/识别；仅真实模型评测项按设计跳过）。离线 30 条评测集通过率 30/30（100%），无失败用例；真实模型（`glm-5.3-flash`）实测意图通过率 30/30（100%），报告见 `tests/live_report.md`。
 - **live（真实模型）**：`pytest tests/test_agent.py --live`。需在 `.env` 配置 Key，逐条调用真实模型，按 `expected_intent` 与 `actual_intent` 统计意图一致率，并生成 `tests/live_report.md`（含模型名、通过率、逐条明细），阈值 50%。
 
 断言不只看意图：还会检查实际调用的工具名、草稿中的金额/类别/日期/备注/条数，以及澄清场景下缺失字段确实为 `null`（防止模型猜测）。
@@ -183,4 +183,4 @@ System prompt 由 `agent/prompts.py` 的 `build_system_prompt(today, weekday)` �
 - **无向量记忆**：长会话只做文本拼接摘要，没有向量检索与语义召回，很久之前的细节会丢失；摘要本身也可能压缩掉关键数字。
 - **并发与多用户隔离**：Orchestrator 是进程内单例，`session_id` 是唯一的会话边界，没有鉴权与用户体系；多用户共用同一数据库文件，高并发下依赖 SQLite 的 WAL 与超时设置，未做压力验证。
 
-业务层 SQLite 与真实 OCR 服务尚待成员 2/4 按契约接入，接入后 Agent 代码无需改动。
+业务层 SQLite（`SqliteTransactionService`）与真实 OCR（`ReceiptOcrService`）已按 `docs/api-contract.md` 的 Protocol 接入，Agent 侧代码无需改动；未配置视觉模型时 OCR 自动退回桩实现，保证无 Key 可演示。
