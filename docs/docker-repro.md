@@ -72,6 +72,7 @@ cd backend
 
 证据（每次运行的 Actions 页面）：
 
+- 最近一次运行（2026-12-01，PR #12）：<https://github.com/KuGua-Gu/gduf-ai-assistant/actions/runs/46663998256>（conclusion: success）
 - 运行记录：Actions → **Compose smoke** → 最新一次 run
 - 产物：`compose-smoke-evidence`，包含 `health.json`、`health-after-restart.json`、`health-after-recreate.json`、`seed.txt`、`tx*.json`、`upload.json`、`chat.json`、`confirm-out.json`、`compose-ps.txt`、`compose-logs.txt`
 

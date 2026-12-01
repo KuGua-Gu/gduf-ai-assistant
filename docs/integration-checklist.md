@@ -179,4 +179,4 @@ curl.exe -X POST http://127.0.0.1:8000/api/chat \
 |  | C 预算 |  |  |  |
 | 2026-11-27 | D OCR | 成员 4 | 通过（真实视觉模型 + 前端全链路） | 上传 `image_id` 32 位；卡片 106.30 / 沙县小吃 / 2026-11-08；`created=1`；`docs/assets/ocr-integration.png` |
 | 2026-11-27 | 前端全流程 | 成员 3 | 通过（OCR 走桩数据） | pytest 89 passed；API 15 项 / UI 15 项自检全通过；`created=1`、`image_id` 32 位、`source=ocr` |
-| 2026-12-01 | Docker 复跑 | 成员 4（CI 执行） | 通过 | Compose smoke：构建 + 健康 + 前端托管 + 16 条种子 + OCR 确认 + 重启/重建容器后 17 条持久化；产物 `compose-smoke-evidence`；步骤见 `docs/docker-repro.md` |
+| 2026-12-01 | Docker 复跑 | 成员 4（CI 执行） | 通过 | Compose smoke：构建 + 健康 + 前端托管 + 16 条种子 + OCR 确认 + 重启/重建容器后 17 条持久化；[run 46663998256](https://github.com/KuGua-Gu/gduf-ai-assistant/actions/runs/46663998256)，产物 `compose-smoke-evidence`；步骤见 `docs/docker-repro.md` |
