@@ -132,8 +132,8 @@ def test_confirm_flow_writes_and_query(tmp_path: Path) -> None:
     first = agent.chat("s-confirm", "午饭 25")
     assert first.confirm_required and first.transaction_preview[0].amount == 25
 
-    created, failed, reply, trace_id = agent.orchestrator.confirm("s-confirm", first.pending_actions)
-    assert (created, failed) == (1, 0)
+    created, skipped, failed, reply, trace_id = agent.orchestrator.confirm("s-confirm", first.pending_actions)
+    assert (created, skipped, failed) == (1, 0, 0)
     assert "已入账 1 笔" in reply
     assert trace_id
 
@@ -183,8 +183,8 @@ def test_ocr_draft_requires_review(tmp_path: Path) -> None:
     assert second.transaction_preview[0].source == "ocr"
     assert second.transaction_preview[0].occurred_at == TODAY - timedelta(days=1)
 
-    created, failed, _, _ = agent.orchestrator.confirm("s-ocr", second.pending_actions)
-    assert (created, failed) == (1, 0)
+    created, skipped, failed, _, _ = agent.orchestrator.confirm("s-ocr", second.pending_actions)
+    assert (created, skipped, failed) == (1, 0, 0)
 
 
 def test_safety_refusal_has_no_tool_call(tmp_path: Path) -> None:
@@ -305,7 +305,12 @@ def test_context_overflow_fallback(tmp_path: Path) -> None:
 class _BrokenTransactions(InMemoryTransactionService):
     """模拟业务层写库失败。"""
 
-    def create_transactions(self, drafts: Any, session_id: str | None = None) -> list[dict[str, Any]]:
+    def create_transactions(
+        self,
+        drafts: Any,
+        session_id: str | None = None,
+        idempotency_keys: Any = None,
+    ) -> list[dict[str, Any]]:
         raise ToolExecutionError("db down")
 
 
@@ -313,8 +318,8 @@ def test_tool_execution_error_fallback(tmp_path: Path) -> None:
     """写库失败时确认接口返回失败计数与可读提示，而不是抛 500。"""
     agent = build_orchestrator(tmp_path, transactions=_BrokenTransactions())
     first = agent.chat("s-tool-error", "午饭 25")
-    created, failed, reply, _ = agent.orchestrator.confirm(first.session_id, first.pending_actions)
-    assert (created, failed) == (0, 1)
+    created, skipped, failed, reply, _ = agent.orchestrator.confirm(first.session_id, first.pending_actions)
+    assert (created, skipped, failed) == (0, 0, 1)
     assert "没有入账成功" in reply
 
 

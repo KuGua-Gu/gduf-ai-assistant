@@ -164,7 +164,8 @@ export function ChatPage({ session }: { session: SessionState }) {
       )
       try {
         const res = await confirmActions({ session_id: sessionId, actions: targets })
-        const ok = res.created > 0
+        // 幂等：重复提交会被后端跳过（created=0, skipped>0），同样视为已入账
+        const ok = res.created + (res.skipped ?? 0) > 0
         setMessages((prev) => {
           const next = prev.map((m) =>
             m.kind === 'assistant' && m.id === messageId
@@ -185,7 +186,7 @@ export function ChatPage({ session }: { session: SessionState }) {
               actions: [],
               cardStatus: {},
               confirmRequired: false,
-              note: `created ${res.created} · failed ${res.failed} · trace ${res.trace_id}`,
+              note: `created ${res.created} · skipped ${res.skipped ?? 0} · failed ${res.failed} · trace ${res.trace_id}`,
             },
           ]
         })

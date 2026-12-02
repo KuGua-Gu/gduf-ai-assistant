@@ -18,11 +18,18 @@ def chat(payload: ChatRequest) -> ChatResponse:
 
 @router.post("/confirm", response_model=ConfirmResponse, summary="确认入账")
 def confirm(payload: ConfirmRequest) -> ConfirmResponse:
-    """用户在前端确认卡片上点击确认后调用，真正写入数据库。"""
-    created, failed, reply, trace_id = get_orchestrator().confirm(payload.session_id, payload.actions)
+    """用户在前端确认卡片上点击确认后调用，真正写入数据库。
+
+    幂等：``actions[].action_id`` 会作为幂等键，重复提交同一张卡片不会重复入账，
+    响应里的 ``skipped`` 表示被跳过的重复条数。
+    """
+    created, skipped, failed, reply, trace_id = get_orchestrator().confirm(
+        payload.session_id, payload.actions
+    )
     return ConfirmResponse(
         session_id=payload.session_id,
         created=created,
+        skipped=skipped,
         failed=failed,
         reply=reply,
         trace_id=trace_id,

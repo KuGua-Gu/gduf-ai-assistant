@@ -10,6 +10,7 @@ from typing import Any, Sequence
 
 from sqlalchemy import create_engine, event, func, or_, select
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agent.schemas import TransactionDraft, TransactionFilter
@@ -96,6 +97,22 @@ class SqliteTransactionService:
         )
         self._configure_sqlite(self._engine)
         Base.metadata.create_all(self._engine)
+        self._ensure_idempotency_schema()
+
+    def _ensure_idempotency_schema(self) -> None:
+        """为已存在的旧库补「幂等键」列与唯一索引。
+
+        ``create_all`` 只建缺失的表，不会修改已有表结构；线上/本地旧库需要
+        ALTER TABLE 补列，否则唯一索引无从建立。
+        """
+        with self._engine.begin() as conn:
+            columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(transactions)")}
+            if "idempotency_key" not in columns:
+                conn.exec_driver_sql("ALTER TABLE transactions ADD COLUMN idempotency_key VARCHAR(64)")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_transactions_idempotency_key "
+                "ON transactions (idempotency_key)"
+            )
 
     @staticmethod
     def _configure_sqlite(engine: Engine) -> None:
@@ -115,13 +132,24 @@ class SqliteTransactionService:
         self,
         drafts: Sequence[TransactionDraft],
         session_id: str | None = None,
+        idempotency_keys: Sequence[str | None] | None = None,
     ) -> list[dict[str, Any]]:
-        """批量创建账单；任意一条不合法时整批不写入。"""
+        """批量创建账单；任意一条不合法时整批不写入。
+
+        ``idempotency_keys`` 与 ``drafts`` 一一对应（可为 ``None`` 表示不做幂等）：
+        幂等键已存在的账单会被跳过，不写入也不返回，调用方据此判断「重复提交」。
+        """
         if not drafts:
             return []
 
-        rows: list[TransactionModel] = []
-        for draft in drafts:
+        keys: list[str | None] = (
+            list(idempotency_keys) if idempotency_keys is not None else [None] * len(drafts)
+        )
+        if len(keys) != len(drafts):
+            raise ValueError("幂等键数量必须与账单数量一致")
+
+        rows: list[tuple[TransactionDraft, str | None]] = []
+        for draft, key in zip(drafts, keys):
             if draft.amount is None:
                 raise ValueError("金额不能为空")
             category = (draft.category or "").strip()
@@ -129,24 +157,56 @@ class SqliteTransactionService:
                 raise ValueError("类别不能为空")
             if draft.occurred_at is None:
                 raise ValueError("日期不能为空")
-            rows.append(
-                TransactionModel(
-                    amount_cents=_amount_to_cents(draft.amount),
-                    category=category,
-                    merchant=draft.merchant.strip(),
-                    occurred_at=_as_date(draft.occurred_at),
-                    note=draft.note.strip(),
-                    source=draft.source.value,
-                    session_id=session_id,
-                )
-            )
+            rows.append((draft, key))
 
-        with Session(self._engine) as session:
-            with session.begin():
-                session.add_all(rows)
-                session.flush()
-                result = [_row_to_dict(row) for row in rows]
-        return result
+        return self._insert_skip_duplicates(rows, session_id)
+
+    def _insert_skip_duplicates(
+        self,
+        rows: list[tuple[TransactionDraft, str | None]],
+        session_id: str | None,
+    ) -> list[dict[str, Any]]:
+        """写入账单并按幂等键去重；并发重复提交由唯一索引兜底。"""
+        for attempt in (0, 1):
+            try:
+                with Session(self._engine) as session:
+                    with session.begin():
+                        keys = [key for _, key in rows if key]
+                        existing: set[str] = set()
+                        if keys:
+                            existing = {
+                                value
+                                for (value,) in session.execute(
+                                    select(TransactionModel.idempotency_key).where(
+                                        TransactionModel.idempotency_key.in_(keys)
+                                    )
+                                )
+                            }
+                        todo = [(draft, key) for draft, key in rows if not key or key not in existing]
+                        if not todo:
+                            return []
+                        models = [
+                            TransactionModel(
+                                amount_cents=_amount_to_cents(draft.amount),
+                                category=(draft.category or "").strip(),
+                                merchant=draft.merchant.strip(),
+                                occurred_at=_as_date(draft.occurred_at),
+                                note=draft.note.strip(),
+                                source=draft.source.value,
+                                session_id=session_id,
+                                idempotency_key=key,
+                            )
+                            for draft, key in todo
+                        ]
+                        session.add_all(models)
+                        session.flush()
+                        return [_row_to_dict(row) for row in models]
+            except IntegrityError:
+                if attempt == 1:
+                    raise
+                # 另一个请求抢先写入了相同幂等键：重新查重后只补写缺失的记录
+                continue
+        return []
 
     def update_transaction(
         self,

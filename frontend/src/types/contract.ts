@@ -40,6 +40,8 @@ export interface TransactionPreview {
 
 export interface PendingAction {
   action: PendingActionType
+  /** 确认卡片 ID，原样回传即确认入账的幂等键 */
+  action_id?: string
   draft: TransactionDraft | null
   transaction_id: number | null
   patch: Record<string, unknown> | null
@@ -69,6 +71,8 @@ export interface ConfirmRequest {
 export interface ConfirmResponse {
   session_id: string
   created: number
+  /** 被幂等键跳过的重复提交条数 */
+  skipped: number
   failed: number
   reply: string
   trace_id: string

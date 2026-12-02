@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from enum import Enum
 from typing import Any, Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
@@ -80,6 +81,8 @@ class PendingAction(BaseModel):
     """待用户确认的动作，前端据此渲染确认卡片。"""
 
     action: Literal["create", "update", "delete"] = "create"
+    # 确认卡片 ID：前端原样回传，作为「确认入账」的幂等键，防止重复点击/重试重复入账
+    action_id: str = Field(default_factory=lambda: uuid4().hex)
     draft: TransactionDraft | None = None
     transaction_id: int | None = None
     patch: dict[str, Any] | None = None
@@ -131,6 +134,7 @@ class ConfirmRequest(BaseModel):
 class ConfirmResponse(BaseModel):
     session_id: str
     created: int = 0
+    skipped: int = 0
     failed: int = 0
     reply: str
     trace_id: str

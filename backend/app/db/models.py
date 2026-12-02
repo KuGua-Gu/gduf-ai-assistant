@@ -26,6 +26,8 @@ class TransactionModel(Base):
         Index("ix_transactions_occurred_at", "occurred_at"),
         Index("ix_transactions_category", "category"),
         Index("ix_transactions_category_occurred_at", "category", "occurred_at"),
+        # 确认入账幂等键：唯一索引保证同一张确认卡片只落库一次
+        Index("uq_transactions_idempotency_key", "idempotency_key", unique=True),
         Index(
             "uq_transactions_demo_seed_session",
             "session_id",
@@ -42,6 +44,8 @@ class TransactionModel(Base):
     note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     source: Mapped[str] = mapped_column(String(20), nullable=False)
     session_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # 确认卡片 ID，来自 /api/chat 返回的 pending_actions[].action_id；为空的记录不做幂等约束
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -18,12 +18,24 @@ class InMemoryTransactionService:
         self._rows: list[dict[str, Any]] = []
         self._next_id = 1
         self._budgets: dict[tuple[str, str], float] = {}
+        self._idempotency_keys: set[str] = set()
 
     def create_transactions(
-        self, drafts: Sequence[TransactionDraft], session_id: str | None = None
+        self,
+        drafts: Sequence[TransactionDraft],
+        session_id: str | None = None,
+        idempotency_keys: Sequence[str | None] | None = None,
     ) -> list[dict[str, Any]]:
+        keys: list[str | None] = (
+            list(idempotency_keys) if idempotency_keys is not None else [None] * len(drafts)
+        )
+        if len(keys) != len(drafts):
+            raise ValueError("幂等键数量必须与账单数量一致")
+
         created: list[dict[str, Any]] = []
-        for draft in drafts:
+        for draft, key in zip(drafts, keys):
+            if key is not None and key in self._idempotency_keys:
+                continue
             row = {
                 "id": self._next_id,
                 "amount": float(draft.amount or 0),
@@ -36,6 +48,8 @@ class InMemoryTransactionService:
             self._rows.append(row)
             created.append(dict(row))
             self._next_id += 1
+            if key is not None:
+                self._idempotency_keys.add(key)
         return created
 
     def update_transaction(self, transaction_id: int, patch: dict[str, Any]) -> dict[str, Any] | None:

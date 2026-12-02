@@ -17,6 +17,7 @@ from app.agent.schemas import (
     ChatResponse,
     Intent,
     PendingAction,
+    ToolResult,
     TransactionDraft,
     TransactionPreview,
     TransactionSource,
@@ -97,27 +98,42 @@ class AgentOrchestrator:
 
         return self._run_llm(sid, today, trace_id, text)
 
-    def confirm(self, session_id: str, actions: list[PendingAction]) -> tuple[int, int, str, str]:
-        """确认卡片落库，返回 (成功数, 失败数, 回复, trace_id)。"""
+    def confirm(self, session_id: str, actions: list[PendingAction]) -> tuple[int, int, int, str, str]:
+        """确认卡片落库，返回 (成功数, 幂等跳过数, 失败数, 回复, trace_id)。
+
+        幂等：前端把确认卡片原样回传（含 ``action_id``），同一张卡片重复提交时
+        业务层按幂等键跳过，不会重复入账。
+        """
         trace_id = uuid.uuid4().hex[:12]
         sid = self.memory.get_or_create(session_id)
         created = 0
+        skipped = 0
         failed = 0
         for action in actions:
             result = self._execute_action(action, trace_id)
-            if result.ok:
-                created += 1
-            else:
+            if not result.ok:
                 failed += 1
                 logger.warning("trace=%s confirm failed action=%s error=%s", trace_id, action.action, result.error)
+                continue
+            written = result.data.get("created") if isinstance(result.data, dict) else None
+            if action.action == "create" and isinstance(written, list) and not written:
+                skipped += 1
+                logger.info("trace=%s confirm skipped duplicated action_id=%s", trace_id, action.action_id)
+            else:
+                created += 1
 
         if created:
             reply = f"已入账 {created} 笔。" + (f"另有 {failed} 笔未成功。" if failed else "")
             self.memory.set_state(sid, {})
+        elif skipped and not failed:
+            reply = "这笔账单已经入账过，本次没有重复写入。"
+            self.memory.set_state(sid, {})
         else:
             reply = "这次没有入账成功，请检查金额、类别和日期是否完整。"
+        if skipped and created:
+            reply += f"另有 {skipped} 笔此前已入账，已忽略重复提交。"
         self.memory.append(sid, "assistant", reply)
-        return created, failed, reply, trace_id
+        return created, skipped, failed, reply, trace_id
 
     # ---------- 待补齐草稿 ----------
 
@@ -354,14 +370,23 @@ class AgentOrchestrator:
     def _execute_action(self, action: PendingAction, trace_id: str = ""):
         if action.action == "create" and action.draft is not None:
             if action.draft.missing_fields():
-                from app.agent.schemas import ToolResult
-
                 return ToolResult.failure("草稿字段不完整")
-            return self.registry.execute(
-                "create_transactions",
-                {"transactions": [action.draft.model_dump(mode="json")]},
-                trace_id=trace_id,
+            # 确认阶段直接调用业务层，并把卡片 ID 作为幂等键：
+            # 同一张卡片重复提交时业务层跳过写入，返回空列表表示「已入账过」。
+            try:
+                created = self.transactions.create_transactions(
+                    [action.draft], idempotency_keys=[action.action_id]
+                )
+            except Exception as exc:  # noqa: BLE001 - 工具边界统一兜底
+                return ToolResult.failure(f"工具执行异常：{exc.__class__.__name__}: {exc}")
+            logger.info(
+                "trace=%s tool=create_transactions ok=%s created=%d action_id=%s",
+                trace_id or "-",
+                True,
+                len(created),
+                action.action_id,
             )
+            return ToolResult.success({"created": created})
         if action.action == "update" and action.transaction_id is not None:
             return self.registry.execute(
                 "update_transaction",
@@ -374,8 +399,6 @@ class AgentOrchestrator:
                 {"transaction_id": action.transaction_id},
                 trace_id=trace_id,
             )
-        from app.agent.schemas import ToolResult
-
         return ToolResult.failure("不支持的确认动作")
 
     @staticmethod

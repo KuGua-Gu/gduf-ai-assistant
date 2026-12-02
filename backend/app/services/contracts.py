@@ -2,6 +2,8 @@
 
 实现约定：
 - ``create_transactions`` 返回每笔记账的落库结果，字段至少包含 ``id``、``amount``、``category``；
+  传入 ``idempotency_keys`` 时按「一账单一键」做幂等：键已存在则跳过该条、不写入也不返回，
+  并发重复提交由数据库唯一索引兜底，保证同一张确认卡片只入账一次；
 - ``get_stats`` 返回 ``{"start","end","group_by","total","items":[{"key","amount","count"}]}``；
 - ``set_budget`` 的 ``scope`` 为 ``"total"``（总额）或类别名，``month`` 为 ``YYYY-MM``；
 - ``get_budget_status`` 返回
@@ -22,7 +24,10 @@ class TransactionService(Protocol):
     """记账业务服务协议。"""
 
     def create_transactions(
-        self, drafts: Sequence[TransactionDraft], session_id: str | None = None
+        self,
+        drafts: Sequence[TransactionDraft],
+        session_id: str | None = None,
+        idempotency_keys: Sequence[str | None] | None = None,
     ) -> list[dict[str, Any]]: ...
 
     def update_transaction(self, transaction_id: int, patch: dict[str, Any]) -> dict[str, Any] | None: ...

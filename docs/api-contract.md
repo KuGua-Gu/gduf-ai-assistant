@@ -63,6 +63,7 @@
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `action` | string | `create` / `update` / `delete`，默认 `create` |
+| `action_id` | string | 确认卡片 ID（服务端生成）。前端原样回传，作为**确认入账的幂等键**；重复提交同一 `action_id` 不会重复入账 |
 | `draft` | object \| null | 新增账单的草稿 `TransactionDraft`；`update` / `delete` 时为 `null` |
 | `transaction_id` | int \| null | 修改 / 删除的目标账单 ID；新增时为 `null` |
 | `patch` | object \| null | 修改字段，可含 `amount` / `category` / `merchant` / `occurred_at` / `note` |
@@ -85,6 +86,7 @@
 关键约定：
 
 - `confirm_required = true` 时，前端应把 `pending_actions` **原样**保存并在用户点击确认时回传；后端不缓存卡片内容。
+- 回传时必须保留 `action_id`（可修改的只有 `draft` 内字段），它是确认入账的幂等键。
 - 卡片中的「金额待补 / 类别待补 / 日期待补」表示字段缺失，此类草稿不会出现在确认卡片里，而是先走澄清追问。
 - `transaction_preview` 只对应带 `draft` 的动作（当前实际只有 `create`）；修改 / 删除请直接读 `pending_actions` 的 `transaction_id` 与 `patch`。
 
@@ -104,15 +106,18 @@
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `session_id` | string | 会话 ID |
-| `created` | int | 成功入账 / 修改 / 删除的条数 |
+| `created` | int | 本次真正写入的条数 |
+| `skipped` | int | 因幂等键已存在而跳过的重复提交条数 |
 | `failed` | int | 失败条数 |
-| `reply` | string | 结果话术；成功时形如「已入账 1 笔。」，全部失败时为固定提示 |
+| `reply` | string | 结果话术；成功时形如「已入账 1 笔。」，重复提交时为「这笔账单已经入账过，本次没有重复写入。」 |
 | `trace_id` | string | 本次请求追踪 ID |
 
 行为说明：
 
 - `create` 要求 `draft` 的 `amount`、`category`、`occurred_at` 齐全，否则计为失败。
-- `update` / `delete` 要求提供 `transaction_id`。
+- **幂等**：`actions[].action_id` 作为幂等键写入账单表（唯一索引）。同一张卡片重复点击确认、网络重试或并发提交时，只有第一次真正写入，其余计入 `skipped`，前端应把 `created + skipped > 0` 视为成功。
+- 不带 `action_id` 的旧客户端仍可入账，但退化为非幂等（每次提交都会新建记录）。
+- `update` / `delete` 要求提供 `transaction_id`，重复执行本身幂等（再次删除返回 404，修改为相同值无副作用）。
 - 至少成功 1 条时清空该会话的待补齐草稿状态；全部失败时保留提示，用户可重新确认。
 - 入账动作通过工具层 `create_transactions` / `update_transaction` / `delete_transaction` 执行，与对话阶段使用同一套参数校验。
 
