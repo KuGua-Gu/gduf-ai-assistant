@@ -254,6 +254,16 @@ cd backend
 ..\.venv\Scripts\python.exe -m app.db.init_db
 ```
 
+使用 Docker Compose 时，在仓库根目录执行：
+
+```bash
+docker compose up --build -d
+docker compose exec -T app python -m app.db.init_db
+```
+
+再次执行同一条 `docker compose exec` 命令，预期输出“新增 0 条、跳过 16 条”。
+这样无需进入容器，也不会因为重复启动或重复演示而产生重复账单。
+
 导入器使用 CSV 中的稳定 `seed_key` 作为幂等键。重复执行相同命令时，已经导入的
 示例账单会自动跳过，不会产生重复数据。首次执行预期新增 16 条：
 
@@ -414,6 +424,7 @@ pytest tests/test_agent.py --live
 - 模拟答辩手册（四人讲稿与问答）：[`docs/mock-defense.md`](docs/mock-defense.md)
 - 团队贡献矩阵与 Git 作者核对：[`docs/team-contributions.md`](docs/team-contributions.md)
 - 最终交付检查清单与仓库审计结果：[`docs/final-delivery-checklist.md`](docs/final-delivery-checklist.md)
+- 成员 2 数据层最终复核：[`docs/member2-data-verification.md`](docs/member2-data-verification.md)
 - 团队答辩 PPT（14 页，含整体目录/架构/Agent/可靠性/总结）：[`docs/assets/team-slides.pptx`](docs/assets/team-slides.pptx)
 - 在线接口文档：启动后访问 `http://127.0.0.1:8000/docs`
 
