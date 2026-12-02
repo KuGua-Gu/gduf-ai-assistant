@@ -8,14 +8,14 @@
 
 | # | 验证项 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| 1 | 后端离线回归 | **94 passed, 1 skipped**（4.6s） | `pytest tests -q --mock-llm`（含新增 5 项幂等用例） |
+| 1 | 后端离线回归 | **97 passed, 1 skipped**（4.6s） | `pytest tests -q --mock-llm`（含 5 项幂等用例与 3 项健康检查） |
 | 2 | 前端类型检查与构建 | **通过**（tsc -b + vite build，658 modules） | `cd frontend && npm run build` |
 | 3 | Docker 镜像 CI | **success**（run #18） | [actions/runs](https://github.com/KuGua-Gu/gduf-ai-assistant/actions) · `.github/workflows/docker.yml` |
 | 4 | Compose 冒烟与持久化 | **success**（run #5） | `.github/workflows/compose-smoke.yml`，`docs/docker-repro.md` |
 | 5 | OCR 评测（真实视觉模型） | **10/10 三项全对** | `python scripts/eval_ocr.py` |
 | 6 | 确认入账幂等（真实服务） | 连续 3 次确认 → 账单只 +1 | 见第 6 节原始输出 |
 
-CI 在 `main` 最新提交上的四条流水线均为绿色：
+CI 在远端 `main` 最新提交（`7367386`）上的四条流水线均为绿色：
 
 | Workflow | Run | 触发 | 结论 |
 | --- | --- | --- | --- |
@@ -31,14 +31,11 @@ python -m pytest tests -q --mock-llm
 ```
 
 ```text
-94 passed, 1 skipped, 19 warnings in 4.61s
+97 passed, 1 skipped, 20 warnings in 4.55s
 ```
 
-构成：30 条评测集 + Agent 编排/兜底 + 跨成员契约 + SQLite 业务单测 + 业务 REST + 示例数据导入 + OCR 上传/识别 + **5 项确认入账幂等**（重复提交、不同卡片同额、业务层去重、并发写入、旧库迁移）。
-其中 1 项跳过为 `--live` 真实模型评测（按设计需手动触发）。
-
-> 合并说明：本地工作区基于 `e825250`，统计为 94 passed；`origin/main` 另含 3 项健康检查用例（`tests/test_health.py`），
-> 合并后应为 **97 passed、1 skipped**，合并完成需再跑一次确认并同步本文档与 README 的数字。
+构成：30 条评测集 + Agent 编排/兜底 + 跨成员契约 + SQLite 业务单测 + 业务 REST + 示例数据导入 + OCR 上传/识别 + 3 项健康检查 + **5 项确认入账幂等**（重复提交、不同卡片同额、业务层去重、并发写入、旧库迁移）。
+其中 1 项跳过为 `--live` 真实模型评测（按设计需手动触发）。本结果已在合并 `origin/main`（含 3 项健康检查）后复跑确认。
 
 新增用例文件：[`tests/test_idempotency.py`](../tests/test_idempotency.py)。
 

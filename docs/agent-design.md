@@ -171,7 +171,7 @@ System prompt 由 `agent/prompts.py` 的 `build_system_prompt(today, weekday)` �
 
 双模式：
 
-- **mock（离线）**：`pytest tests/test_agent.py --mock-llm`。使用 `RuleBasedLLM` 与内存业务桩，不联网、不写生产库；除 30 条用例外，还覆盖确认闭环、澄清合并、追问上限、OCR 草稿、越界拒绝、模型不可用、输出格式异常、上下文超长、工具执行失败、工具调用上限、工具参数校验、记忆压缩、API 契约。全仓离线回归 `pytest tests -q --mock-llm` 当前结果 **94 passed、1 skipped**（含跨成员契约、SQLite 业务层、业务 REST、示例数据导入、OCR 上传/识别与 5 项确认入账幂等；仅真实模型评测项按设计跳过）。离线 30 条评测集通过率 30/30（100%），无失败用例；真实模型（`glm-5.3-flash`）实测意图通过率 30/30（100%），报告见 `tests/live_report.md`。
+- **mock（离线）**：`pytest tests/test_agent.py --mock-llm`。使用 `RuleBasedLLM` 与内存业务桩，不联网、不写生产库；除 30 条用例外，还覆盖确认闭环、澄清合并、追问上限、OCR 草稿、越界拒绝、模型不可用、输出格式异常、上下文超长、工具执行失败、工具调用上限、工具参数校验、记忆压缩、API 契约。全仓离线回归 `pytest tests -q --mock-llm` 当前结果 **97 passed、1 skipped**（含跨成员契约、SQLite 业务层、业务 REST、示例数据导入、OCR 上传/识别、3 项健康检查与 5 项确认入账幂等；仅真实模型评测项按设计跳过）。离线 30 条评测集通过率 30/30（100%），无失败用例；真实模型（`glm-5.3-flash`）实测意图通过率 30/30（100%），报告见 `tests/live_report.md`。
 - **live（真实模型）**：`pytest tests/test_agent.py --live`。需在 `.env` 配置 Key，逐条调用真实模型，按 `expected_intent` 与 `actual_intent` 统计意图一致率，并生成 `tests/live_report.md`（含模型名、通过率、逐条明细），阈值 50%。
 
 断言不只看意图：还会检查实际调用的工具名、草稿中的金额/类别/日期/备注/条数，以及澄清场景下缺失字段确实为 `null`（防止模型猜测）。
@@ -237,4 +237,4 @@ LLM 生成草稿
 
 - 单测 5 项：重复提交、同额不同卡片、业务层去重、并发写入、旧库迁移（[`tests/test_idempotency.py`](../tests/test_idempotency.py)）。
 - 真实服务实测：同一卡片连续确认 3 次，`created/skipped` 为 `1/0 → 0/1 → 0/1`，账单总数只 +1。
-- 全量离线回归 94 passed、1 skipped。汇总见 [`docs/stage2-evidence.md`](stage2-evidence.md)。
+- 全量离线回归 97 passed、1 skipped。汇总见 [`docs/stage2-evidence.md`](stage2-evidence.md)。

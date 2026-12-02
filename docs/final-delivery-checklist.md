@@ -2,7 +2,7 @@
 
 > 负责人：成员 1（整体集成与最终交付）  
 > 审计时间：2026-12-01，对象：`main`（远端 `7367386` + 阶段二幂等工作区）  
-> 结论：**可以交付**。仓库为 public、默认分支 `main`、无密钥/数据库/缓存入库；离线回归 94 passed、1 skipped；四条 CI 流水线在 `main` 上均为 success。
+> 结论：**可以交付**。仓库为 public、默认分支 `main`、无密钥/数据库/缓存入库；离线回归 97 passed、1 skipped；四条 CI 流水线在 `main` 上均为 success。
 
 ## 1. 交付物清单
 
@@ -23,7 +23,7 @@
 | 答辩 | 团队 PPT（16 页，含幂等与证据页） | `docs/assets/team-slides.pptx` | 已完成 |
 | 答辩 | OCR 分册 PPT（3 页，可追加） | `docs/assets/ocr-slides.pptx` | 已完成 |
 | 证据 | 前后端联调截图 | `docs/assets/ocr-integration.png` | 已完成 |
-| 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 94 passed、1 skipped |
+| 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 97 passed、1 skipped |
 | 证据 | 确认入账幂等 | [阶段二证据](stage2-evidence.md) 第 6 节 | 同一卡片 3 次确认 → 账单 +1 |
 | 证据 | 真实模型评测 | `tests/live_report.md`（本地生成，不入库） | 30/30（`glm-5.3-flash`） |
 | 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10 |
@@ -41,7 +41,7 @@
 | 忽略规则 | `.gitignore` | 覆盖 `.env`、`data/`、`*.db`、`node_modules/`、`frontend/dist/`、`tests/live_report.md`；并含 `!frontend/src/lib/` 例外 |
 | CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（类型检查与构建）、`docker.yml`（镜像与健康检查）、`compose-smoke.yml`（构建 + 种子 + OCR + 持久化） |
 | CI 结果 | GitHub Actions（`main` @ `7367386`） | CI #27、Frontend #15、Docker #18、Compose smoke #5 均 **success** |
-| 测试基线 | `pytest tests -q --mock-llm` | 94 passed、1 skipped（约 5 秒） |
+| 测试基线 | `pytest tests -q --mock-llm` | 97 passed、1 skipped（约 5 秒） |
 | 前端构建 | `npm ci && npm run build` | 通过（658 modules，实测 13.5s） |
 | Docker | 镜像构建 + `/api/health` + 上传冒烟（CI） | 通过；Compose smoke 额外验证重启/重建后数据仍在 |
 | 幂等 | 同一 `action_id` 重复确认 | created/skipped = `1/0 → 0/1`，账单只 +1 |
@@ -68,7 +68,7 @@ pytest tests -q --mock-llm
 ## 3. 评审前 10 分钟检查表
 
 - [ ] `git checkout main && git pull`，确认本地与 `origin/main` 一致
-- [ ] `pytest tests -q --mock-llm` 显示 94 passed、1 skipped
+- [ ] `pytest tests -q --mock-llm` 显示 97 passed、1 skipped
 - [ ] `.env` 已配置（或明确走无 Key 降级路线），`GET /api/health` 返回 `status: ok`
 - [ ] 后端启动：`cd backend && uvicorn app.main:app --port 8000`
 - [ ] 前端启动：`cd frontend && npm run dev`（或已 `npm run build` 由 FastAPI 托管 `dist`）
@@ -83,7 +83,7 @@ pytest tests -q --mock-llm
 ## 4. 阶段二加分项检查
 
 - [x] 确认入账幂等：`action_id` + 唯一索引 + 并发重试 + 旧库迁移，5 项单测与真实服务实测通过
-- [x] 后端测试汇总：94 passed、1 skipped（含 5 项幂等用例）
+- [x] 后端测试汇总：97 passed、1 skipped（含 5 项幂等用例与 3 项健康检查）
 - [x] 前端构建汇总：`npm ci && npm run build` 通过，产物由 FastAPI 托管
 - [x] Docker/Compose CI 汇总：`main` 上 Docker #18、Compose smoke #5 均 success
 - [x] OCR 评测汇总：真实视觉模型 10/10 三项全对，退化样本评测见 `docs/ocr-eval.md`
