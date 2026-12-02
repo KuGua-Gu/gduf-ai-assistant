@@ -171,7 +171,7 @@ System prompt 由 `agent/prompts.py` 的 `build_system_prompt(today, weekday)` �
 
 双模式：
 
-- **mock（离线）**：`pytest tests/test_agent.py --mock-llm`。使用 `RuleBasedLLM` 与内存业务桩，不联网、不写生产库；除 30 条用例外，还覆盖确认闭环、澄清合并、追问上限、OCR 草稿、越界拒绝、模型不可用、输出格式异常、上下文超长、工具执行失败、工具调用上限、工具参数校验、记忆压缩、API 契约。全仓离线回归 `pytest tests -q --mock-llm` 当前结果 **89 passed、1 skipped**（含跨成员契约、SQLite 业务层、业务 REST、示例数据导入与 OCR 上传/识别；仅真实模型评测项按设计跳过）。离线 30 条评测集通过率 30/30（100%），无失败用例；真实模型（`glm-5.3-flash`）实测意图通过率 30/30（100%），报告见 `tests/live_report.md`。
+- **mock（离线）**：`pytest tests/test_agent.py --mock-llm`。使用 `RuleBasedLLM` 与内存业务桩，不联网、不写生产库；除 30 条用例外，还覆盖确认闭环、澄清合并、追问上限、OCR 草稿、越界拒绝、模型不可用、输出格式异常、上下文超长、工具执行失败、工具调用上限、工具参数校验、记忆压缩、API 契约。全仓离线回归 `pytest tests -q --mock-llm` 当前结果 **94 passed、1 skipped**（含跨成员契约、SQLite 业务层、业务 REST、示例数据导入、OCR 上传/识别与 5 项确认入账幂等；仅真实模型评测项按设计跳过）。离线 30 条评测集通过率 30/30（100%），无失败用例；真实模型（`glm-5.3-flash`）实测意图通过率 30/30（100%），报告见 `tests/live_report.md`。
 - **live（真实模型）**：`pytest tests/test_agent.py --live`。需在 `.env` 配置 Key，逐条调用真实模型，按 `expected_intent` 与 `actual_intent` 统计意图一致率，并生成 `tests/live_report.md`（含模型名、通过率、逐条明细），阈值 50%。
 
 断言不只看意图：还会检查实际调用的工具名、草稿中的金额/类别/日期/备注/条数，以及澄清场景下缺失字段确实为 `null`（防止模型猜测）。
@@ -184,3 +184,57 @@ System prompt 由 `agent/prompts.py` 的 `build_system_prompt(today, weekday)` �
 - **并发与多用户隔离**：Orchestrator 是进程内单例，`session_id` 是唯一的会话边界，没有鉴权与用户体系；多用户共用同一数据库文件，高并发下依赖 SQLite 的 WAL 与超时设置，未做压力验证。
 
 业务层 SQLite（`SqliteTransactionService`）与真实 OCR（`ReceiptOcrService`）已按 `docs/api-contract.md` 的 Protocol 接入，Agent 侧代码无需改动；未配置视觉模型时 OCR 自动退回桩实现，保证无 Key 可演示。
+
+## 9. 确认入账幂等设计（阶段二）
+
+### 9.1 要解决的问题
+
+确认入账是唯一的写钱动作，但用户侧天然存在三种重复提交：
+
+1. 网络超时后用户手动重试（第一次其实已成功）；
+2. 前端按钮连点两次；
+3. 多标签页/脚本并发提交同一张卡片。
+
+如果没有约束，上述任一情况都会生成重复账单，并直接污染统计与预算。
+
+### 9.2 设计取舍
+
+| 方案 | 结论 | 原因 |
+| --- | --- | --- |
+| 按「金额 + 类别 + 日期 + 商户」内容去重 | 否决 | 两笔合法同额消费（如两天各买一杯 25 元咖啡）会被误吞 |
+| 只用前端按钮禁用防连点 | 否决 | 挡不住网络重试、跨标签页与脚本调用 |
+| 进程内缓存已处理请求 | 否决 | 进程重启/多 worker 失效，属于假幂等 |
+| **确认卡片 `action_id` + 数据库唯一索引** | 采用 | 语义清晰（一张卡片只能入账一次）、跨进程有效、并发由数据库兜底 |
+
+关键原则：**幂等键标识「这次确认动作」，而不是「这笔消费」**，因此不会误伤合法的重复消费。
+
+### 9.3 实现链路
+
+```text
+LLM 生成草稿
+  → tools.to_pending_actions() 生成 PendingAction（自动带 action_id=uuid4）
+  → 响应 pending_actions 返回 action_id
+  → 前端原样保存，确认时原样回传
+  → POST /api/chat/confirm
+  → Orchestrator._execute_action() 把 action_id 作为 idempotency_keys 传入业务层
+  → SqliteTransactionService 查重 → 写入 / 跳过
+  → 响应 created / skipped / failed
+```
+
+- `PendingAction.action_id`：服务端生成的 32 位十六进制 UUID，属于确认卡片而非消费内容。
+- `transactions.idempotency_key`：可空列 + 唯一索引。为空表示该记录不受幂等约束（示例数据、直接调用业务 API 的场景）。
+- 业务层 `create_transactions(..., idempotency_keys=...)`：先按 key 批量查重，只插入缺失项；返回值只包含真正写入的记录，空列表即「已入账过」。
+- 并发兜底：两个请求同时通过查重时，第二个在 `flush` 触发唯一索引冲突，捕获 `IntegrityError` 后重新查重并补写缺失项（最多重试一次），不会把重复行写进去。
+- 旧库迁移：`create_all` 不会修改已存在的表，服务启动时用 `PRAGMA table_info` 判断并 `ALTER TABLE ADD COLUMN`，再 `CREATE UNIQUE INDEX IF NOT EXISTS`，对已有数据零影响。
+
+### 9.4 前端与契约
+
+- `ConfirmResponse` 新增 `skipped`；前端以 `created + skipped > 0` 判定成功，重复提交的卡片仍显示「已入账」，不会报错。
+- 老客户端不传 `action_id` 时仍可入账，退化为非幂等（每次提交都新建），保证向后兼容。
+- `update` / `delete` 本身幂等：重复删除返回 404，重复改成相同值无副作用，因此不需要额外键。
+
+### 9.5 验证
+
+- 单测 5 项：重复提交、同额不同卡片、业务层去重、并发写入、旧库迁移（[`tests/test_idempotency.py`](../tests/test_idempotency.py)）。
+- 真实服务实测：同一卡片连续确认 3 次，`created/skipped` 为 `1/0 → 0/1 → 0/1`，账单总数只 +1。
+- 全量离线回归 94 passed、1 skipped。汇总见 [`docs/stage2-evidence.md`](stage2-evidence.md)。

@@ -9,7 +9,7 @@
 
 项目同时打通了小票/支付截图链路：前端上传图片拿到 `image_id` 后随消息提交，Agent 调用 OCR 服务生成草稿，识别缺失的字段会先追问。对套现、伪造流水、代借贷款等越界请求，Agent 在进入模型前直接拒绝。
 
-当前仓库是**可完整运行的全栈应用**：Agent 核心、SQLite 业务层、React 前端、OCR 服务与容器化部署均已合入 `main`，四条链路都能端到端演示。未配置模型 Key 时自动降级为离线规则模型 + OCR 桩，评审现场不依赖外网额度也能跑通全流程。
+当前仓库是**可完整运行的全栈应用**：Agent 核心、SQLite 业务层、React 前端、OCR 服务与容器化部署均已合入 `main`，四条链路都能端到端演示。未配置模型 Key 时自动降级为离线规则模型 + OCR 桩，评审现场不依赖外网额度也能跑通全流程。确认入账带幂等保护，重复点击或网络重试不会产生重复账单。
 
 ## 四项 MVP 与交付状态
 
@@ -101,6 +101,7 @@
 │   ├── conftest.py                 # --mock-llm / --live 开关
 │   ├── test_agent.py               # 30 条评测集 + 链路测试
 │   ├── test_contract.py            # 跨成员 API 与业务 Protocol 契约
+│   ├── test_idempotency.py         # 确认入账幂等：重复提交/并发/旧库迁移（成员 1）
 │   ├── test_transaction_service.py # 业务持久化、统计与预算单测（成员 2）
 │   ├── test_business_api.py        # 业务 REST 接口与端到端持久化测试（成员 2）
 │   ├── test_seed_import.py         # 示例数据幂等导入测试（成员 2）
@@ -124,6 +125,8 @@
     ├── ocr-slides.md               # OCR 答辩提纲与演示脚本（成员 4）
     ├── lessons-and-issues.md       # 问题与解决记录、未完成项
     ├── handoff-member3.md          # 成员 3 前端交接文档
+    ├── stage2-evidence.md          # 阶段二验证证据汇总（测试/构建/CI/OCR/幂等）
+    ├── mock-defense.md             # 模拟答辩手册（四人讲稿 + 问答库）
     └── assets/                     # 答辩 PPT 与联调截图
         ├── ocr-slides.pptx
         └── ocr-integration.png
@@ -329,11 +332,25 @@ pytest tests/test_contract.py --mock-llm
 # OCR：上传接口与识别服务（替身客户端，不联网）
 pytest tests/test_ocr_upload.py tests/test_ocr_service.py --mock-llm
 
+# 确认入账幂等：重复提交、同额不同卡片、并发写入、旧库迁移
+pytest tests/test_idempotency.py --mock-llm
+
 # 真实模型评测：需在 .env 中配置 Key，结果写入 tests/live_report.md
 pytest tests/test_agent.py --live
 ```
 
-离线结果为 **92 passed, 1 skipped**（30 条评测集 + Agent/契约/兜底测试 + 8 项 SQLite 业务单测 + 6 项业务 API 测试 + 3 项示例数据导入测试 + 6 项 OCR 上传测试 + 12 项 OCR 识别测试 + 3 项健康检查测试通过；真实模型评测项按设计跳过）。`--live` 只跑 30 条评测集，按意图一致率统计并生成报告，通过率阈值 50%。
+离线结果为 **97 passed, 1 skipped**（30 条评测集 + Agent/契约/兜底测试 + 8 项 SQLite 业务单测 + 6 项业务 API 测试 + 3 项示例数据导入测试 + 6 项 OCR 上传测试 + 12 项 OCR 识别测试 + 3 项健康检查测试 + 5 项确认入账幂等测试通过；真实模型评测项按设计跳过）。`--live` 只跑 30 条评测集，按意图一致率统计并生成报告，通过率阈值 50%。
+
+### 确认入账幂等
+
+重复点击「确认入账」、网络超时重试或并发提交同一张卡片，都不会产生重复账单：
+
+- `POST /api/chat` 返回的 `pending_actions[].action_id` 是确认卡片的唯一 ID，前端原样回传；
+- 后端把它作为幂等键写入 `transactions.idempotency_key`（唯一索引），已存在则跳过；
+- 确认响应新增 `skipped`，前端以 `created + skipped > 0` 判定成功；
+- 并发重复提交由数据库唯一索引兜底，捕获冲突后重新查重补写；旧库启动时自动补列建索引。
+
+实测同一张卡片连续确认 3 次：`created/skipped` 为 `1/0 → 0/1 → 0/1`，账单总数只 +1。设计细节见 [`docs/agent-design.md`](docs/agent-design.md#9-确认入账幂等设计阶段二)，证据见 [`docs/stage2-evidence.md`](docs/stage2-evidence.md)。
 
 ### CI 与手动 Live 评测
 
@@ -353,6 +370,7 @@ pytest tests/test_agent.py --live
 | OCR 上传 | `test_ocr_upload.py` | 上传返回 `image_id`、扩展名/文件头/大小校验、空文件拒绝 |
 | OCR 识别 | `test_ocr_service.py`、`test_ocr_draft_requires_review` | JSON/代码块解析、脏输出与空响应重试、字段规范化、模型报错降级、无 Key 退回桩、缺日期追问后出卡；合成 10 张评测 10/10 三项全对 |
 | 多轮记忆 | `test_memory_compaction` | 超过窗口两倍自动压缩摘要，上下文保留摘要 + 最近窗口消息 |
+| 确认入账幂等 | `test_idempotency.py` | 同一 `action_id` 重复提交只入账一次；同额不同卡片不误伤；并发由唯一索引兜底；旧库自动补列迁移 |
 | API 契约 | `test_api_contract` | chat → confirm → 查询 → 参数错误 422 → 清空会话全链路 |
 | SQLite 业务层 | `test_transaction_service.py` | 账单原子写入、闭区间查询、三类统计、金额精度、预算 UPSERT 与状态 |
 | 业务 REST API | `test_business_api.py` | 账单筛选/修改/删除、统计、预算、404/422 及 Agent 确认后端到端持久化 |
@@ -392,6 +410,8 @@ pytest tests/test_agent.py --live
 - 前后端联调截图（上传小票 → 确认卡片 → 入账）：[`docs/assets/ocr-integration.png`](docs/assets/ocr-integration.png)
 - 问题与解决记录、未完成项：[`docs/lessons-and-issues.md`](docs/lessons-and-issues.md)
 - 复现记录（空目录 + Docker 持久化证据）：[`docs/docker-repro.md`](docs/docker-repro.md)
+- 阶段二验证证据（测试/构建/CI/OCR/幂等）：[`docs/stage2-evidence.md`](docs/stage2-evidence.md)
+- 模拟答辩手册（四人讲稿与问答）：[`docs/mock-defense.md`](docs/mock-defense.md)
 - 团队贡献矩阵与 Git 作者核对：[`docs/team-contributions.md`](docs/team-contributions.md)
 - 最终交付检查清单与仓库审计结果：[`docs/final-delivery-checklist.md`](docs/final-delivery-checklist.md)
 - 团队答辩 PPT（14 页，含整体目录/架构/Agent/可靠性/总结）：[`docs/assets/team-slides.pptx`](docs/assets/team-slides.pptx)

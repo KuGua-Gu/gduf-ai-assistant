@@ -1,8 +1,8 @@
 # 最终交付检查清单与仓库审计
 
 > 负责人：成员 1（整体集成与最终交付）  
-> 审计时间：2026-11-30，对象：`main`（`a006d72`）  
-> 结论：**可以交付**。仓库为 public、默认分支 `main`、无密钥/数据库/缓存入库；离线回归 89 passed、1 skipped。
+> 审计时间：2026-12-01，对象：`main`（远端 `7367386` + 阶段二幂等工作区）  
+> 结论：**可以交付**。仓库为 public、默认分支 `main`、无密钥/数据库/缓存入库；离线回归 94 passed、1 skipped；四条 CI 流水线在 `main` 上均为 success。
 
 ## 1. 交付物清单
 
@@ -16,12 +16,15 @@
 | 文档 | Agent 设计与答辩稿 | `docs/agent-design.md`、`docs/agent-slides.md` | 已完成 |
 | 文档 | OCR 评测与答辩稿 | `docs/ocr-eval.md`、`docs/ocr-slides.md` | 已完成 |
 | 文档 | 问题与解决记录 | `docs/lessons-and-issues.md` | 已完成 |
-| 文档 | 贡献矩阵与作者核对 | `docs/team-contributions.md` | 已完成 |
+| 文档 | 贡献矩阵与作者核对 | `docs/team-contributions.md` | 已完成（含阶段二分工） |
 | 文档 | 本检查清单 | `docs/final-delivery-checklist.md` | 已完成 |
-| 答辩 | 团队 PPT（14 页） | `docs/assets/team-slides.pptx` | 已完成 |
+| 文档 | 阶段二验证证据 | `docs/stage2-evidence.md` | 已完成 |
+| 文档 | 模拟答辩手册（四人） | `docs/mock-defense.md` | 已完成 |
+| 答辩 | 团队 PPT（16 页，含幂等与证据页） | `docs/assets/team-slides.pptx` | 已完成 |
 | 答辩 | OCR 分册 PPT（3 页，可追加） | `docs/assets/ocr-slides.pptx` | 已完成 |
 | 证据 | 前后端联调截图 | `docs/assets/ocr-integration.png` | 已完成 |
-| 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 89 passed、1 skipped |
+| 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 94 passed、1 skipped |
+| 证据 | 确认入账幂等 | [阶段二证据](stage2-evidence.md) 第 6 节 | 同一卡片 3 次确认 → 账单 +1 |
 | 证据 | 真实模型评测 | `tests/live_report.md`（本地生成，不入库） | 30/30（`glm-5.3-flash`） |
 | 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10 |
 
@@ -36,10 +39,12 @@
 | 数据库/缓存 | `git ls-files` 检查 `*.db`、`__pycache__`、`.pytest_cache`、`node_modules`、`dist/` | **均未入库** |
 | 二进制体积 | `git ls-tree -r -l` 查 > 2MB 文件 | **无**（最大为小票样例与截图，均在 MB 以内） |
 | 忽略规则 | `.gitignore` | 覆盖 `.env`、`data/`、`*.db`、`node_modules/`、`frontend/dist/`、`tests/live_report.md`；并含 `!frontend/src/lib/` 例外 |
-| CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（类型检查与构建）、`docker.yml`（镜像与健康检查） |
-| 测试基线 | `pytest tests -q --mock-llm` | 89 passed、1 skipped（约 8 秒） |
-| 前端构建 | `npm ci && npm run build`（CI） | 通过 |
-| Docker | `docker build` + `/api/health` + 上传冒烟（CI） | 通过；本机无 Docker，以 CI 为准 |
+| CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（类型检查与构建）、`docker.yml`（镜像与健康检查）、`compose-smoke.yml`（构建 + 种子 + OCR + 持久化） |
+| CI 结果 | GitHub Actions（`main` @ `7367386`） | CI #27、Frontend #15、Docker #18、Compose smoke #5 均 **success** |
+| 测试基线 | `pytest tests -q --mock-llm` | 94 passed、1 skipped（约 5 秒） |
+| 前端构建 | `npm ci && npm run build` | 通过（658 modules，实测 13.5s） |
+| Docker | 镜像构建 + `/api/health` + 上传冒烟（CI） | 通过；Compose smoke 额外验证重启/重建后数据仍在 |
+| 幂等 | 同一 `action_id` 重复确认 | created/skipped = `1/0 → 0/1`，账单只 +1 |
 | OCR 隐私 | `data/uploads/` 是否入库 | 未入库；演示只用合成小票 |
 
 复现命令：
@@ -51,10 +56,19 @@ git ls-tree -r -l HEAD | awk '$4 > 2000000'
 pytest tests -q --mock-llm
 ```
 
+2026-12-01 复审输出（阶段二工作区）：
+
+```text
+== 密钥扫描 ==        no matches
+== 入库检查 ==        无 .env / *.db / __pycache__ / node_modules / frontend/dist
+== 大文件(>2MB) ==    无
+== 分支 ==            main ... origin/main（本地含阶段二未提交改动，提交后需再 pull 一次）
+```
+
 ## 3. 评审前 10 分钟检查表
 
 - [ ] `git checkout main && git pull`，确认本地与 `origin/main` 一致
-- [ ] `pytest tests -q --mock-llm` 显示 89 passed、1 skipped
+- [ ] `pytest tests -q --mock-llm` 显示 94 passed、1 skipped
 - [ ] `.env` 已配置（或明确走无 Key 降级路线），`GET /api/health` 返回 `status: ok`
 - [ ] 后端启动：`cd backend && uvicorn app.main:app --port 8000`
 - [ ] 前端启动：`cd frontend && npm run dev`（或已 `npm run build` 由 FastAPI 托管 `dist`）
@@ -62,9 +76,23 @@ pytest tests -q --mock-llm
 - [ ] 演示数据：需要多条账单时先执行 `python -m app.db.init_db`（幂等）
 - [ ] OCR 演示：`VISION_API_KEY` 已配置则用真实识别；否则提前说明会退回桩
 - [ ] 网络兜底：模型超时直接切离线规则模式，话术已写入 `docs/agent-slides.md`
+- [ ] 幂等演示：同一张确认卡片重复提交，返回 `skipped=1` 且账单不增加
 - [ ] 截图与 PPT：`docs/assets/team-slides.pptx`、`docs/assets/ocr-integration.png` 可离线打开
+- [ ] 答辩分工：`docs/mock-defense.md` 中每人负责页与讲稿已过一遍
 
-## 4. 已知风险与兜底
+## 4. 阶段二加分项检查
+
+- [x] 确认入账幂等：`action_id` + 唯一索引 + 并发重试 + 旧库迁移，5 项单测与真实服务实测通过
+- [x] 后端测试汇总：94 passed、1 skipped（含 5 项幂等用例）
+- [x] 前端构建汇总：`npm ci && npm run build` 通过，产物由 FastAPI 托管
+- [x] Docker/Compose CI 汇总：`main` 上 Docker #18、Compose smoke #5 均 success
+- [x] OCR 评测汇总：真实视觉模型 10/10 三项全对，退化样本评测见 `docs/ocr-eval.md`
+- [x] 模拟答辩：`docs/mock-defense.md`（四人讲稿 + 问答库 + 演示脚本 + 兜底）
+- [x] 最终材料：README、`agent-design.md`、贡献矩阵、团队 PPT、本清单
+
+汇总入口：[`stage2-evidence.md`](stage2-evidence.md)。
+
+## 5. 已知风险与兜底
 
 | 风险 | 触发条件 | 兜底 |
 | --- | --- | --- |
@@ -73,9 +101,10 @@ pytest tests -q --mock-llm
 | 前端依赖未安装 | 现场首次拉仓库 | 优先用 Docker 路线；或提前执行 `npm ci` |
 | Docker 不可用 | 评委机无 Docker | 改用本地全栈路线，README 已给出命令 |
 | 数据被上一次演示污染 | 重复运行演示 | `DELETE /api/chat/session/{id}` 新建会话；或删除 `data/*.db` 后重启 |
+| 重复点击确认 | 误操作或网络重试 | 幂等键拦截，返回 `skipped=1`，账单不重复；见 `docs/stage2-evidence.md` |
 | 截图/PPT 打不开 | 现场无 Office | PPTX 可由 WPS/Office 打开；同时保留 `docs/agent-slides.md` 纯文本稿 |
 
-## 5. 可选清理项（不影响交付）
+## 6. 可选清理项（不影响交付）
 
 - 已合并的远端分支（`feature/agent-core`、`feat/agent-hardening`、`feat/member3-frontend`、`feat/transaction-service`、`feat/ocr`、`docs/*`、`fix/*`）可在 GitHub 上删除，保持分支列表干净。
 - 本地 `.pytest_cache/`、`data/`、`.tmp/`、`.screenshots/` 均为忽略文件，不建议提交。
