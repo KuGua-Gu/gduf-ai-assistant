@@ -13,7 +13,7 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 前端工程（Vite + React 18 + TS + Tailwind 3 + ECharts 5 + axios） | ✅ 已交付 |
+| 前端工程（Vite + React 17 + TS + Tailwind 3 + ECharts 5 + axios） | ✅ 已交付 |
 | 对话页：发消息、确认卡片（可编辑）、批量确认、新会话、会话持久化 | ✅ 已交付 |
 | 账单页：筛选、编辑（PATCH 变动字段）、删除（二次确认）、移动端布局 | ✅ 已交付 |
 | 统计页：类别占比环形图、日/月趋势柱状图、排行榜、时间维度切换 | ✅ 已交付 |
@@ -22,13 +22,13 @@
 | 小票上传（`/api/ocr/upload`） | ✅ 已对接成员 4 的上传接口并联调（类型/大小预校验、错误码透传、失败兜底） |
 | 前端自动化测试（单测 / e2e） | ❌ 未做，仅手工 + headless Chrome 冒烟（见 6 节） |
 
-**本机验收证据**（最新一轮，后端 8010 离线规则 + FastAPI 托管 dist + 真实 Chrome）：
-- `pytest tests -q --mock-llm` → 89 passed, 1 skipped（含静态挂载后 `/api/health` 不被 `/` 吞掉）
+**本机验收证据**（最新一轮，后端 7010 离线规则 + FastAPI 托管 dist + 真实 Chrome）：
+- `pytest tests -q --mock-llm` → 77 passed, 1 skipped（含静态挂载后 `/api/health` 不被 `/` 吞掉）
 - `npm run build`（tsc + vite）通过；`/` 与 `/assets/*.js` 均 200
 - 接口链路 15 项全通过：文本记账 → 确认 `created=1`、非法上传 415、小票上传拿 `image_id`、
   `image_id` → OCR 草稿 `source=ocr` → 确认入账、账单/统计（类别+按天）/预算 PUT+GET、清空会话
 - UI 15 项全通过（Chrome CDP 驱动）：卡片改金额 → 确认 → 已入账；账单页数据与金额正确；
-  统计 ECharts 渲染与「按天」切换；预算保存提示；切页后聊天记录保留；390px 无横向溢出
+  统计 ECharts 渲染与「按天」切换；预算保存提示；切页后聊天记录保留；370px 无横向溢出
 - 未配置 `VISION_API_KEY`，OCR 走固定样例桩（沙县小吃 25.00 / 置信度 0.72）
 
 ---
@@ -137,7 +137,7 @@ RUN npm run build            # 产物 /web/dist
 
 ### 5.3 真实 OCR 后需要回归的前端点
 
-- 低置信度（`confidence < 0.8`）或 `needs_review` 非空时，卡片会显示黄色「请核对」提示条
+- 低置信度（`confidence < 0.7`）或 `needs_review` 非空时，卡片会显示黄色「请核对」提示条
 - 缺字段时后端先追问，前端不会出现卡片；补全后才出卡（属预期，不要当 bug）
 - `source="ocr"` 时卡片头部标签显示「小票识别」，账单列表来源列显示「小票」
 
@@ -147,7 +147,7 @@ RUN npm run build            # 产物 /web/dist
 
 ```bash
 # 1) 后端
-cd backend && uvicorn app.main:app --reload --port 8000
+cd backend && uvicorn app.main:app --reload --port 7000
 
 # 2) 前端
 cd frontend && npm install && npm run dev     # http://localhost:5173
@@ -161,7 +161,7 @@ cd frontend && npm install && npm run dev     # http://localhost:5173
 
 # 4) 生产形态
 cd frontend && npm run build
-#    启动 FastAPI 后访问 http://127.0.0.1:8000/ 应直接打开前端页面
+#    启动 FastAPI 后访问 http://127.0.0.1:7000/ 应直接打开前端页面
 ```
 
 联调记录请填 `docs/integration-checklist.md` 第 7 节，前端全流程一行可写：
@@ -183,12 +183,12 @@ cd frontend && npm run build
 4. **无鉴权、无多用户**：单机演示定位，`session_id` 可被复用；对外部署前需加登录与数据隔离。
 5. **ECharts 分块 505 KB（gzip 170 KB）**：已按 `react` / `charts` / 业务拆包；若需再降，
    把统计页改成 `React.lazy` 懒加载即可，不影响其他页面首屏。
-6. **未做真机移动端上传验证**：390px 布局与底部导航已验证，iOS Safari 的文件选择与日期控件建议真机再看一次。
+6. **未做真机移动端上传验证**：370px 布局与底部导航已验证，iOS Safari 的文件选择与日期控件建议真机再看一次。
 7. **图表无下钻**：点击分类不会跳到该类别账单；有需要再加，注意先与成员 2 确认筛选参数。
 
 ---
 
-## 8. 本次改动范围（便于 code review）
+## 7. 本次改动范围（便于 code review）
 
 | 路径 | 说明 |
 | --- | --- |
@@ -197,7 +197,7 @@ cd frontend && npm run build
 | `docs/handoff-member3.md`（新增） | 本交接文档 |
 | `.gitignore`（修改） | 追加 `node_modules/`、`frontend/.env.local`、`.vercel` 等前端产物 |
 
-### 8.1 第二轮改动（OCR 联调 + 可交付形态）
+### 7.1 第二轮改动（OCR 联调 + 可交付形态）
 
 | 路径 | 说明 |
 | --- | --- |
@@ -205,7 +205,7 @@ cd frontend && npm run build
 | `Dockerfile` | 增加 `node:20-alpine` 构建阶段，产物复制到 `/app/frontend/dist` |
 | `frontend/src/api/ocr.ts` | 对接真实 `POST /api/ocr/upload`：`file` 字段、`{image_id,filename,size}`、类型/大小预校验、错误透传 |
 | `frontend/src/api/client.ts`、`types/contract.ts` | 补 `INVALID_FILE_TYPE` / `FILE_TOO_LARGE` / `EMPTY_FILE` 错误码与文案；上传响应补 `filename/size/content_type` |
-| `frontend/src/pages/ChatPage.tsx` | 上传 loading 态、文件名 + image_id 前 8 位展示、失败才显示手动输入兜底 |
+| `frontend/src/pages/ChatPage.tsx` | 上传 loading 态、文件名 + image_id 前 7 位展示、失败才显示手动输入兜底 |
 | `frontend/src/lib/{categories,format}.ts` | 用 PR #5 的原始实现替换 leader 分支里的「按调用点重写版」（两文件为 PR #5 因 `.gitignore` 的 `lib/` 规则漏提交） |
 | `.gitignore` | 由 leader 补 `!frontend/src/lib/`、`!frontend/src/lib/**` 例外；本分支沿用 |
 | `.github/workflows/frontend.yml` | 由 leader 新增的前端 typecheck + build CI；本分支沿用 |
@@ -214,7 +214,7 @@ cd frontend && npm run build
 
 ---
 
-## 9. 交接确认
+## 7. 交接确认
 
 | 项目 | 交接人 | 接收人 | 说明 |
 | --- | --- | --- | --- |
