@@ -41,6 +41,7 @@
 | 大模型 | OpenAI 兼容协议，可切换 DeepSeek / 智谱 GLM / 通义千问（openai SDK 1.59） |
 | 测试 | pytest 8.3 |
 | 前端 | React 18 + TypeScript 5 + Vite 6 + ECharts 5 + Tailwind 3 + axios（成员 3 已交付） |
+| 前端测试 | Vitest 3 + Testing Library + Playwright（27 项单测 + 4 条 E2E，已接入 CI） |
 | OCR | 视觉大模型（OpenAI 兼容多模态）+ 无 Key 桩兜底；上传接口 `POST /api/ocr/upload` |
 
 ## 目录结构
@@ -93,10 +94,14 @@
 │   ├── receipts/                   # 合成小票样例 + ground_truth.csv（成员 4）
 │   └── receipts_degraded/          # 拍照退化样例（模糊/倾斜/低分辨率/压缩/阴影，成员 4）
 ├── frontend/                       # 前端工程（成员 3）
-│   ├── package.json                # 依赖与脚本（dev / build / typecheck）
+│   ├── package.json                # 依赖与脚本（dev / build / test / test:e2e / screenshots）
 │   ├── vite.config.ts              # 端口 5173、/api 代理到后端、手动分包
-│   ├── README.md                   # 前端启动、页面与接口对照、自测清单
-│   └── src/                        # pages / components / api / types / lib / hooks
+│   ├── vitest.config.ts            # 组件/接口单测（jsdom）
+│   ├── playwright.config.ts        # E2E（自动起离线后端 + preview）
+│   ├── e2e/                        # desktop.spec.ts / mobile.spec.ts
+│   ├── scripts/capture-screenshots.mjs  # 生成 docs/assets 验收截图
+│   ├── README.md                   # 前端启动、页面与接口对照、测试与截图
+│   └── src/                        # pages / components / api / types / lib / hooks + *.test.tsx
 ├── tests/
 │   ├── conftest.py                 # --mock-llm / --live 开关
 │   ├── test_agent.py               # 30 条评测集 + 链路测试
@@ -125,11 +130,14 @@
     ├── ocr-slides.md               # OCR 答辩提纲与演示脚本（成员 4）
     ├── lessons-and-issues.md       # 问题与解决记录、未完成项
     ├── handoff-member3.md          # 成员 3 前端交接文档
-    ├── stage2-evidence.md          # 阶段二验证证据汇总（测试/构建/CI/OCR/幂等）
+    ├── frontend-acceptance.md      # 前端浏览器验收记录（截图 + console 结果）
+    ├── frontend-slides.md          # 前端产品/交互 PPT 内容（给成员 1）
     ├── mock-defense.md             # 模拟答辩手册（四人讲稿 + 问答库）
-    └── assets/                     # 答辩 PPT 与联调截图
+    ├── stage2-evidence.md          # 阶段二验证证据汇总（测试/构建/CI/OCR/幂等）
+    └── assets/                     # 答辩 PPT 与验收截图
         ├── ocr-slides.pptx
-        └── ocr-integration.png
+        ├── ocr-integration.png
+        └── frontend-{desktop-overview,confirm-card,transactions,stats,budgets,mobile-overview}.png
 ```
 
 前端页面已由成员 3 交付（`frontend/`，见 [`frontend/README.md`](frontend/README.md)）；OCR 已提供上传接口与视觉识别实现（未配置视觉模型时退回桩实现）；容器化由 `Dockerfile` 与 `docker-compose.yml` 提供。
@@ -347,7 +355,12 @@ pytest tests/test_idempotency.py --mock-llm
 
 # 真实模型评测：需在 .env 中配置 Key，结果写入 tests/live_report.md
 pytest tests/test_agent.py --live
+
+# 前端：组件/页面/接口单测 + 浏览器 E2E（自动起离线后端，无需手工开服务）
+cd frontend && npm ci && npm run test && npx playwright test
 ```
+
+前端测试为 **27 passed**（Vitest）+ **4 passed**（Playwright：桌面 3 条 + 移动端 1 条），E2E 会检查浏览器 console 无 error。
 
 离线结果为 **97 passed, 1 skipped**（30 条评测集 + Agent/契约/兜底测试 + 8 项 SQLite 业务单测 + 6 项业务 API 测试 + 3 项示例数据导入测试 + 6 项 OCR 上传测试 + 12 项 OCR 识别测试 + 3 项健康检查测试 + 5 项确认入账幂等测试通过；真实模型评测项按设计跳过）。`--live` 只跑 30 条评测集，按意图一致率统计并生成报告，通过率阈值 50%。
 
@@ -390,7 +403,7 @@ pytest tests/test_agent.py --live
 
 ## 已知问题与未完成部分
 
-- **前端待补自动化测试**：聊天、账单、统计、预算四页已实现并可联调，但尚无 Vitest/Playwright 用例，回归依赖 `frontend/README.md` 的手工清单。
+- **前端已补自动化测试**：四页交互由 27 项 Vitest（确认卡片状态机、错误处理、上传预校验）与 4 条 Playwright（记账→确认→账单可见、统计/预算、OCR 确认、移动端）覆盖；本机默认用 Edge 跑 E2E，CI 用 Chromium。真机 iOS Safari 的文件选择与日期控件仍建议人工确认。
 - **小票上传已联调**：前端已对接 `POST /api/ocr/upload`（预校验 JPG/PNG/WEBP 与 10MB 上限），上传 → 识别 → 确认链路已走通；配置 `VISION_API_KEY` 后为真实识别，未配置时退回固定样例桩。
 - **OCR 依赖外部视觉模型**：配置 `VISION_API_KEY` / `VISION_MODEL` 后走真实识别；未配置时自动退回 `StubOcrService`（固定样例，便于无 Key 演示），此时识别结果不来自上传图片。
 - **Docker 镜像与持久化验证在 CI**：`Docker` workflow 构建镜像并冒烟 `/api/health`、`/api/ocr/upload`；`Compose smoke` workflow 额外验证“导入 16 条种子 → OCR 确认 → 重启/重建容器后数据仍在”。本机无 Docker 环境时以 CI 结果与 `docs/docker-repro.md` 为准。
@@ -414,10 +427,13 @@ pytest tests/test_agent.py --live
 - Agent 设计文档（架构、时序、Prompt、兜底、评测）：[`docs/agent-design.md`](docs/agent-design.md)
 - 答辩 PPT 大纲与演示脚本：[`docs/agent-slides.md`](docs/agent-slides.md)
 - 前端交接文档（成员 3 → 其他成员）：[`docs/handoff-member3.md`](docs/handoff-member3.md)
+- 前端浏览器验收记录（截图、步骤、console 结果）：[`docs/frontend-acceptance.md`](docs/frontend-acceptance.md)
+- 前端产品/交互 PPT 内容（给成员 1）：[`docs/frontend-slides.md`](docs/frontend-slides.md)
 - OCR 评测口径与结果：[`docs/ocr-eval.md`](docs/ocr-eval.md)
 - OCR 答辩提纲（3 页 PPT + 演示脚本）：[`docs/ocr-slides.md`](docs/ocr-slides.md)
 - OCR 答辩 PPT（3 页，可并入团队 PPT）：[`docs/assets/ocr-slides.pptx`](docs/assets/ocr-slides.pptx)
 - 前后端联调截图（上传小票 → 确认卡片 → 入账）：[`docs/assets/ocr-integration.png`](docs/assets/ocr-integration.png)
+- 前端验收截图（总览/确认卡片/账单/统计/预算/移动端）：`docs/assets/frontend-*.png`
 - 问题与解决记录、未完成项：[`docs/lessons-and-issues.md`](docs/lessons-and-issues.md)
 - 复现记录（空目录 + Docker 持久化证据）：[`docs/docker-repro.md`](docs/docker-repro.md)
 - 阶段二验证证据（测试/构建/CI/OCR/幂等）：[`docs/stage2-evidence.md`](docs/stage2-evidence.md)

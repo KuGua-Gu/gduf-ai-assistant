@@ -9,7 +9,7 @@
 | 类别 | 交付物 | 位置 | 状态 |
 | --- | --- | --- | --- |
 | 代码 | FastAPI 后端（Agent / 业务 / OCR） | `backend/` | 已完成，`main` 可运行 |
-| 代码 | React 前端（对话/账单/统计/预算） | `frontend/` | 已完成，CI 构建通过 |
+| 代码 | React 前端（对话/账单/统计/预算） | `frontend/` | 已完成，CI 构建 + 单测 + E2E 通过 |
 | 工程 | Docker 镜像与 Compose | `Dockerfile`、`docker-compose.yml` | 已完成，CI 冒烟验证 |
 | 文档 | 根 README（全栈启动与评审路线） | `README.md` | 已完成 |
 | 文档 | 接口契约 | `docs/api-contract.md` | 已完成 |
@@ -23,6 +23,10 @@
 | 答辩 | 团队 PPT（16 页，含幂等与证据页） | `docs/assets/team-slides.pptx` | 已完成 |
 | 答辩 | OCR 分册 PPT（4 页，可追加） | `docs/assets/ocr-slides.pptx` | 已完成 |
 | 证据 | 前后端联调截图 | `docs/assets/ocr-integration.png` | 已完成 |
+| 证据 | 前端验收截图（桌面/卡片/账单/统计/预算/移动） | `docs/assets/frontend-*.png` | 已完成，6 张 |
+| 证据 | 前端自动化测试 | `cd frontend && npm run test && npx playwright test` | 27 passed + 4 passed |
+| 文档 | 前端浏览器验收记录 | `docs/frontend-acceptance.md` | 已完成（2026-12-03） |
+| 文档 | 前端产品/交互 PPT 内容 | `docs/frontend-slides.md` | 已完成（给成员 1） |
 | 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 97 passed、1 skipped |
 | 证据 | 确认入账幂等 | [阶段二证据](stage2-evidence.md) 第 6 节 | 同一卡片 3 次确认 → 账单 +1 |
 | 证据 | 真实模型评测 | `tests/live_report.md`（本地生成，不入库） | 30/30（`glm-5.3-flash`） |
@@ -39,10 +43,11 @@
 | 数据库/缓存 | `git ls-files` 检查 `*.db`、`__pycache__`、`.pytest_cache`、`node_modules`、`dist/` | **均未入库** |
 | 二进制体积 | `git ls-tree -r -l` 查 > 2MB 文件 | **无**（最大为小票样例与截图，均在 MB 以内） |
 | 忽略规则 | `.gitignore` | 覆盖 `.env`、`data/`、`*.db`、`node_modules/`、`frontend/dist/`、`tests/live_report.md`；并含 `!frontend/src/lib/` 例外 |
-| CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（类型检查与构建）、`docker.yml`（镜像与健康检查）、`compose-smoke.yml`（构建 + 种子 + OCR + 持久化） |
+| CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（构建 + Vitest + Playwright E2E）、`docker.yml`（镜像与健康检查）、`compose-smoke.yml`（构建 + 种子 + OCR + 持久化） |
 | CI 结果 | GitHub Actions（`main` @ `96f5409`） | CI #27、Frontend #15、Docker #18、Compose smoke #5 均 **success** |
 | 测试基线 | `pytest tests -q --mock-llm` | 97 passed、1 skipped（约 5 秒） |
 | 前端构建 | `npm ci && npm run build` | 通过（658 modules，实测 13.5s） |
+| 前端测试 | `npm run test` / `npx playwright test` | 27 passed / 4 passed，console 0 error |
 | Docker | 镜像构建 + `/api/health` + 上传冒烟（CI） | 通过；Compose smoke 额外验证重启/重建后数据仍在 |
 | 幂等 | 同一 `action_id` 重复确认 | created/skipped = `1/0 → 0/1`，账单只 +1 |
 | OCR 隐私 | `data/uploads/` 是否入库 | 未入库；演示只用合成小票 |
@@ -72,6 +77,7 @@ pytest tests -q --mock-llm
 - [ ] `.env` 已配置（或明确走无 Key 降级路线），`GET /api/health` 返回 `status: ok`
 - [ ] 后端启动：`cd backend && uvicorn app.main:app --port 8000`
 - [ ] 前端启动：`cd frontend && npm run dev`（或已 `npm run build` 由 FastAPI 托管 `dist`）
+- [ ] 前端回归：`cd frontend && npm run test && npx playwright test`（27 + 4 passed）
 - [ ] 打开 <http://localhost:5173>，新建会话，界面无报错
 - [ ] 演示数据：需要多条账单时先执行 `python -m app.db.init_db`（幂等）
 - [ ] OCR 演示：`VISION_API_KEY` 已配置则用真实识别；否则提前说明会退回桩

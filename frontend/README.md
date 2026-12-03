@@ -7,7 +7,7 @@ React + TypeScript + Vite 前端，覆盖**对话记账 / 账单流水 / 消费�
 
 ```bash
 cd frontend
-npm install
+npm ci              # 与 CI 一致；日常开发也可用 npm install
 npm run dev          # http://localhost:5173，/api 自动代理到 http://127.0.0.1:8000
 ```
 
@@ -43,7 +43,7 @@ npm run typecheck    # 仅类型检查
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `VITE_API_BASE` | `/api` | 接口前缀；只在需要直连其他地址时设置（例如 `http://127.0.0.1:8000/api`） |
-| `VITE_PROXY_TARGET` | `http://127.0.0.1:8000` | 仅开发服务器使用，代理目标 |
+| `VITE_PROXY_TARGET` | `http://127.0.0.1:8000` | 开发/预览服务器的代理目标（E2E 用它指向 8010 离线后端） |
 
 模板见 `frontend/.env.example`，实际使用复制成 `.env.local`（已在 `.gitignore` 中忽略）。
 
@@ -54,8 +54,13 @@ frontend/
 ├── index.html
 ├── package.json / package-lock.json    # 锁文件需提交
 ├── vite.config.ts                      # 端口 5173 + /api 代理 + 手动分包
+├── vitest.config.ts                    # 单元/组件测试（jsdom）
+├── playwright.config.ts                # E2E（自动起离线后端 + vite preview）
 ├── tailwind.config.js / postcss.config.js
 ├── .env.example
+├── public/favicon.svg                  # 站点图标（避免 console 404）
+├── e2e/                                # desktop.spec.ts、mobile.spec.ts、后端启动脚本
+├── scripts/capture-screenshots.mjs     # 生成 docs/assets 验收截图
 └── src/
     ├── main.tsx / App.tsx              # 入口与 hash 路由、健康检查轮询
     ├── index.css                       # Tailwind 层与设计令牌
@@ -65,12 +70,13 @@ frontend/
     │   ├── transactions.ts             # /api/transactions
     │   ├── stats.ts                    # /api/stats
     │   ├── budgets.ts                  # /api/budgets
-    │   └── ocr.ts                      # /api/ocr/upload（成员 4 未就绪时降级）
+    │   └── ocr.ts                      # /api/ocr/upload（预校验 + 错误码透传 + 兜底）
     ├── types/contract.ts               # 与 api-contract.md 一一对应的类型
     ├── lib/{format,categories}.ts      # 金额/日期格式化、类别体系与配色
     ├── hooks/{useSession,useChart}.ts  # 会话持久化、ECharts 实例管理
     ├── components/                     # AppShell、确认卡片、模态框、错误条、图表
-    └── pages/                          # ChatPage、TransactionsPage、StatsPage、BudgetsPage
+    ├── pages/                          # ChatPage、TransactionsPage、StatsPage、BudgetsPage
+    └── test/setup.ts                   # jest-dom 断言 + jsdom 缺失 API 的桩
 ```
 
 ## 页面与接口对应
@@ -117,9 +123,44 @@ frontend/
 - [x] 1280px 与 390px 视口无横向滚动，移动端使用底部标签导航
 - [x] `npm run build` 通过（tsc + vite），产物由 FastAPI 静态托管可直接打开
 
-> 验证方式：本机用 Windows Python 起后端 8010 + 构建产物静态托管 8091，Chrome headless 走完
-> 「发消息 → 确认入账 → 账单编辑/删除 → 统计切换维度 → 预算设置 → 移动视口」全流程，
-> 页面无 console 错误。前端尚未引入自动化测试（见交接文档待办）。
+## 自动化测试
+
+```bash
+npm run test           # Vitest + Testing Library：27 项
+npm run test:watch     # 本地开发监听
+npm run test:coverage  # 覆盖率（v8）
+npx playwright test    # E2E：4 条（自动起 8010 离线后端 + 5174 preview）
+npx playwright install chromium   # 首次在无 Edge 的环境执行
+```
+
+| 层 | 文件 | 覆盖 |
+| --- | --- | --- |
+| 组件 | `src/components/ConfirmCard.test.tsx`（10） | 字段编辑回传、缺字段禁用、低置信度提示、submitting/confirmed/failed、修改与删除卡片 |
+| 页面 | `src/pages/ChatPage.test.tsx`（7） | 记账→确认→已入账、批量确认、确认失败原地重试、发送失败重试、上传成功/兜底、新会话 |
+| 接口 | `src/api/{client,ocr}.test.ts`（10） | `{code,message,trace_id}` 映射、可重试判定、上传类型/大小/空文件、`image_id` 缺失 |
+| E2E | `e2e/desktop.spec.ts`（3） | 记账→改卡片→确认→账单可见；统计图表/预算保存；上传小票→OCR 确认 |
+| E2E | `e2e/mobile.spec.ts`（1） | 390px 底部导航、记账确认、账单列表、无横向溢出 |
+
+E2E 默认用本机 Edge（`E2E_CHANNEL=msedge`），CI 用 Playwright 自带 Chromium；
+两条命令都会检查浏览器 console，出现 `error` 即失败。CI 见
+[`.github/workflows/frontend.yml`](../.github/workflows/frontend.yml)：`build` + `unit` + `e2e` 三个 job。
+
+### 验收截图
+
+`npm run screenshots` 会启动独立离线后端、灌入演示数据，并在真实浏览器里生成：
+
+| 截图 | 内容 |
+| --- | --- |
+| `docs/assets/frontend-desktop-overview.png` | 桌面总览：对话 + 待确认卡片 |
+| `docs/assets/frontend-confirm-card.png` | 确认卡片细节（可编辑字段、合计、确认按钮） |
+| `docs/assets/frontend-transactions.png` | 账单流水：筛选、来源、金额、编辑/删除 |
+| `docs/assets/frontend-stats.png` | 消费统计：类别占比环形图、排行、总数 |
+| `docs/assets/frontend-budgets.png` | 月度预算：总预算进度、分类预算、设置表单 |
+| `docs/assets/frontend-mobile-overview.png` | 移动端 390px：卡片与底部标签导航 |
+
+完整浏览器验收记录（环境、步骤、console 结果）见
+[`docs/frontend-acceptance.md`](../docs/frontend-acceptance.md)；
+产品/交互 PPT 文案见 [`docs/frontend-slides.md`](../docs/frontend-slides.md)。
 
 ## 常见问题
 

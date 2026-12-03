@@ -31,7 +31,7 @@
 
 | 项 | 状态 | 原因 / 后续 |
 | --- | --- | --- |
-| 前端自动化测试（Vitest/Playwright） | 未做 | 时间优先给了联调与 CI 构建；目前用 `frontend/README.md` 手工清单 + 后端契约测试兜底 |
+| 前端自动化测试（Vitest/Playwright） | 已完成（阶段二补齐） | 27 项 Vitest 覆盖确认卡片/错误处理/上传预校验，4 条 Playwright 覆盖主流程、OCR 确认与移动端；已接入 `frontend.yml`（build + unit + e2e） |
 | 真实小票评测规模 | 仅 10 张合成样本 | 真实票据涉及隐私；后续可扩展到 50 张脱敏样本，并统计真实拍照准确率 |
 | 本机 Docker 换机复现 | CI 已覆盖完整 compose 流程 | 开发机无 Docker；`Compose smoke` workflow 已覆盖构建、种子、OCR 确认、重启与删除容器重建后的持久化，证据见 `docs/docker-repro.md` |
 | 月度消费建议（功能文档 F5，扩展项） | 未实现 | 非 MVP 必做项；Agent 已有工具化基础，后续加 `get_monthly_advice` 工具与 `/api/advice` 即可 |
@@ -42,4 +42,4 @@
 
 1. **降级设计比模型效果更重要**：没有 Key、模型超时、输出异常、图片缺失，四条路径都有可读提示且不 500；
 2. **数字必须可追溯**：查账与统计走 SQL，OCR 只负责“理解”，不负责“事实”；
-3. **CI 是防回归的底线**：后端测试、前端构建、Docker 冒烟三条流水线都挂在 PR 上，`lib/` 被 `.gitignore` 吞掉这类问题会在 CI 直接暴露。
+3. **CI 是防回归的底线**：后端测试、前端构建与前端测试、Docker 冒烟四条流水线都挂在 PR 上，`lib/` 被 `.gitignore` 吞掉这类问题会在 CI 直接暴露。

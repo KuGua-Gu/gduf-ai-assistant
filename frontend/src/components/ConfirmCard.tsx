@@ -53,7 +53,7 @@ export function ConfirmCard({ action, index, status, onConfirm }: ConfirmCardPro
     setForm(initial)
   }, [initial])
 
-  const locked = status !== 'pending'
+  const locked = status === 'submitting' || status === 'confirmed'
   const isCreate = action.action === 'create'
   const amountValue = Number(form.amount)
   const amountValid = form.amount !== '' && Number.isFinite(amountValue) && amountValue > 0

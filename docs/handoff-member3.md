@@ -20,16 +20,15 @@
 | 预算页：按月查询、进度与 `normal/warning/exceeded` 配色、设置/覆盖预算 | ✅ 已交付 |
 | 错误处理：`{code,message,trace_id}` 统一映射、重试、断网提示 | ✅ 已交付 |
 | 小票上传（`/api/ocr/upload`） | ✅ 已对接成员 4 的上传接口并联调（类型/大小预校验、错误码透传、失败兜底） |
-| 前端自动化测试（单测 / e2e） | ❌ 未做，仅手工 + headless Chrome 冒烟（见 6 节） |
+| 前端自动化测试（Vitest + Testing Library / Playwright） | ✅ 已交付：单测 27 项 + E2E 4 条，已接入 GitHub Actions |
+| 验收截图与浏览器验收记录 | ✅ 已交付：`docs/assets/frontend-*.png`、`docs/frontend-acceptance.md` |
 
-**本机验收证据**（最新一轮，后端 7010 离线规则 + FastAPI 托管 dist + 真实 Chrome）：
-- `pytest tests -q --mock-llm` → 77 passed, 1 skipped（含静态挂载后 `/api/health` 不被 `/` 吞掉）
-- `npm run build`（tsc + vite）通过；`/` 与 `/assets/*.js` 均 200
-- 接口链路 15 项全通过：文本记账 → 确认 `created=1`、非法上传 415、小票上传拿 `image_id`、
-  `image_id` → OCR 草稿 `source=ocr` → 确认入账、账单/统计（类别+按天）/预算 PUT+GET、清空会话
-- UI 15 项全通过（Chrome CDP 驱动）：卡片改金额 → 确认 → 已入账；账单页数据与金额正确；
-  统计 ECharts 渲染与「按天」切换；预算保存提示；切页后聊天记录保留；370px 无横向溢出
-- 未配置 `VISION_API_KEY`，OCR 走固定样例桩（沙县小吃 25.00 / 置信度 0.72）
+**本机验收证据**（2026-12-03，最终代码 + 构建产物 + 真实浏览器）：
+- `pytest tests -q --mock-llm` → 97 passed, 1 skipped（含静态挂载后 `/api/health` 不被 `/` 吞掉）
+- `npm run test` → 27 passed（ConfirmCard 10 / ChatPage 7 / client 5 / ocr 5）
+- `npx playwright test` → 4 passed（桌面 3 条 + 移动端 1 条，Edge 与 Chromium 均可运行）
+- `npm run build`（tsc + vite）通过；`vite preview` 托管的 `dist` 页面无 console 错误
+- 截图：桌面总览、确认卡片、账单、统计、预算、移动端总览（`docs/assets/frontend-*.png`）
 
 ---
 
@@ -60,7 +59,7 @@
 
 ### 3.1 托管前端构建产物（部署链路必需）
 
-`docs/tech-stack.md` 约定 `dist` 由 FastAPI 托管。当前 `main.py` 还没有这一段，建议加在所有路由注册之后：
+`docs/tech-stack.md` 约定 `dist` 由 FastAPI 托管，**该能力已在 `main` 生效**（`backend/app/main.py` 的 `create_app()` 末尾，目录存在才挂载）：
 
 ```python
 from pathlib import Path
@@ -71,7 +70,8 @@ if dist.exists():  # 前端未构建时不影响后端启动
     app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
 ```
 
-注意顺序在 `include_router` 之后，否则 `/api/*` 会被静态目录抢先匹配。哈希路由不需要额外 rewrite。
+实现时注意顺序在 `include_router` 之后，否则 `/api/*` 会被静态目录抢先匹配。哈希路由不需要额外 rewrite。
+后续如果要改动这段，回归 `pytest tests -q --mock-llm` 即可覆盖「静态挂载后 `/api/health` 仍可用」。
 
 ### 3.2 README 与状态同步
 
@@ -108,16 +108,16 @@ if dist.exists():  # 前端未构建时不影响后端启动
 
 ## 5. 给成员 4（OCR 与工程）的交接
 
-### 5.1 上传接口（已就绪，前端已完成联调）
+### 5.1 上传接口（已联调，前端无待办）
 
 - `POST /api/ocr/upload`，`multipart/form-data`，文件字段名 **`file`**
 - 成功响应：`{"image_id": "<string>"}`（也兼容 `imageId` 驼峰，但请优先用 `image_id`）
-- 失败：返回契约统一错误体 `{code,message,trace_id}`；未实现时返回 404/405/501 也可以，前端会显示
-  「图片识别接口尚未接入（成员 4 负责），可以先手动告诉我金额和类别。」并允许手动填写 `image_id`
-- 建议限制：`image/*`、单文件 ≤ 5MB，返回 413/422 时前端会把 `message` 直接展示给用户
+- 失败：返回契约统一错误体 `{code,message,trace_id}`；前端直接透传 `message`，
+  并在接口不可用/网络异常时允许手动填写 `image_id` 兜底
+- 限制：`image/*`（JPG/PNG/WEBP）、单文件 ≤ 10MB；返回 415/413/422 时前端会把 `message` 直接展示给用户
 
-对接到位后，前端无需改代码即可「点回形针上传 → 自动带入 `image_id` → 发消息走 OCR 草稿链路」。
-当前 `src/api/ocr.ts` 的容错分支可以直接删除，只保留正常路径。
+截至 2026-12-03，前端已完成真实联调：点回形针上传 → 自动带入 `image_id` → 发消息走 OCR 草稿链路 →
+确认入账，E2E 用例 `e2e/desktop.spec.ts` 覆盖了这条链路（`source="ocr"`、来源列显示「小票」）。
 
 ### 5.2 Docker 多阶段构建
 
@@ -137,7 +137,7 @@ RUN npm run build            # 产物 /web/dist
 
 ### 5.3 真实 OCR 后需要回归的前端点
 
-- 低置信度（`confidence < 0.7`）或 `needs_review` 非空时，卡片会显示黄色「请核对」提示条
+- 低置信度（`confidence < 0.8`）或 `needs_review` 非空时，卡片会显示黄色「请核对」提示条
 - 缺字段时后端先追问，前端不会出现卡片；补全后才出卡（属预期，不要当 bug）
 - `source="ocr"` 时卡片头部标签显示「小票识别」，账单列表来源列显示「小票」
 
@@ -147,36 +147,45 @@ RUN npm run build            # 产物 /web/dist
 
 ```bash
 # 1) 后端
-cd backend && uvicorn app.main:app --reload --port 7000
+cd backend && uvicorn app.main:app --reload --port 8000
 
 # 2) 前端
-cd frontend && npm install && npm run dev     # http://localhost:5173
+cd frontend && npm ci && npm run dev     # http://localhost:5173
 
 # 3) 打开页面，按顺序操作
-#    对话页：午饭 25 元 → 确认入账 → 提示「已入账 1 笔」
+#    对话页：午饭 25 元 → 改金额/类别 → 确认入账 → 提示「已入账 1 笔」
 #    账单页：本月筛选 → 编辑金额 → 删除一笔（二次确认）
 #    统计页：按类别 / 按天 / 按月三种维度，总数与账单页合计一致
 #    预算页：设置总预算 2000、餐饮 1500 → 进度条与状态变化
+#    对话页：上传小票 → 「识别这张小票」→ 核对卡片 → 确认入账
 #    对话页：点「新会话」，继续输入「这个月餐饮花了多少」仍可正常查账
 
 # 4) 生产形态
 cd frontend && npm run build
-#    启动 FastAPI 后访问 http://127.0.0.1:7000/ 应直接打开前端页面
+#    启动 FastAPI 后访问 http://127.0.0.1:8000/ 应直接打开前端页面
+
+# 5) 自动化回归（无需手工点页面）
+cd frontend && npm run test        # Vitest：27 项
+npx playwright test                # E2E：4 条（自动起离线后端 + preview）
+npm run screenshots                # 重新生成 docs/assets 截图
 ```
 
-联调记录请填 `docs/integration-checklist.md` 第 7 节，前端全流程一行可写：
+浏览器验收的完整记录（环境、步骤、结果、截图、console 检查）见
+[`docs/frontend-acceptance.md`](./frontend-acceptance.md)。
+
+联调记录在 `docs/integration-checklist.md` 第 7 节，2026-12-03 前端全流程一行：
 
 | 日期 | 链路 | 执行人 | 结果 | 证据 |
 | --- | --- | --- | --- | --- |
-| 2026-11-22 | 前端全流程 | 成员 3 | 通过（OCR 上传除外） | `created=1`、账单/统计/预算截图、Chrome headless 无 console 错误 |
+| 2026-12-03 | 前端全流程（含 OCR 确认） | 成员 3 | 通过 | 单测 27 passed、E2E 4 passed、console 0 error、`docs/assets/frontend-*.png` |
 
 ---
 
 ## 7. 已知问题与后续待办（按优先级）
 
-1. **未做前端自动化测试**：目前仅手工 + headless 冒烟。若后续要守住回归，建议
-   Vitest + Testing Library 覆盖 `ConfirmCard`（回传结构）、`ChatPage`（卡片状态机），
-   Playwright 覆盖「记一笔 → 确认 → 账单可见」。
+1. **前端回归已自动化，但仍有两处人工确认**：E2E 在本机默认使用 Edge（`E2E_CHANNEL=msedge`），
+   CI 使用 Playwright 自带 Chromium；两者都需在改版后跑一遍 `npm run test && npx playwright test`。
+   真机 iOS Safari 的文件选择/日期控件仍建议人工过一眼（见第 6 条）。
 2. **OCR 真实识别待配 Key**：上传/识别/确认链路已联调通过（未配 `VISION_API_KEY` 时走固定样例桩），配置后需确认真实识别结果与 `confidence` 表现。
 3. **对话历史不持久**：刷新页面后聊天区清空（`session_id` 会保留，后端记忆仍在）。
    若答辩需要「刷新不丢」，可加 `GET /api/chat/messages`——**必须先加契约**，前端不自行假设。
@@ -188,7 +197,7 @@ cd frontend && npm run build
 
 ---
 
-## 7. 本次改动范围（便于 code review）
+## 8. 本次改动范围（便于 code review）
 
 | 路径 | 说明 |
 | --- | --- |
@@ -197,7 +206,7 @@ cd frontend && npm run build
 | `docs/handoff-member3.md`（新增） | 本交接文档 |
 | `.gitignore`（修改） | 追加 `node_modules/`、`frontend/.env.local`、`.vercel` 等前端产物 |
 
-### 7.1 第二轮改动（OCR 联调 + 可交付形态）
+### 8.1 第二轮改动（OCR 联调 + 可交付形态）
 
 | 路径 | 说明 |
 | --- | --- |
@@ -212,9 +221,25 @@ cd frontend && npm run build
 
 未改动任何后端代码、测试与契约字段；`frontend/dist` 已被 `.gitignore` 忽略，不进仓库。
 
+### 8.2 第三轮改动（自动化测试 + 验收截图 + 文档纠偏）
+
+| 路径 | 说明 |
+| --- | --- |
+| `frontend/vitest.config.ts`、`src/test/setup.ts` | Vitest + jsdom 环境（Windows 下固定单进程 fork，避免 worker 堆内存崩溃） |
+| `frontend/src/components/ConfirmCard.test.tsx` | 10 项：字段回传、校验、低置信度提示、submitting/confirmed/failed 状态机、修改/删除卡片 |
+| `frontend/src/pages/ChatPage.test.tsx` | 7 项：记账→确认→已入账、批量确认、确认失败原地重试、发送失败重试、上传成功/兜底、新会话 |
+| `frontend/src/api/{client,ocr}.test.ts` | 10 项：`{code,message,trace_id}` 映射、可重试判定、上传预校验与 `image_id` 缺失 |
+| `frontend/playwright.config.ts`、`e2e/*` | 4 条 E2E：桌面主流程、统计/预算、OCR 确认、移动端列表与横向溢出；自动起离线后端 + `vite preview` |
+| `frontend/scripts/capture-screenshots.mjs` | 一键生成 `docs/assets` 六张验收截图（真实接口灌数据 + 真实浏览器） |
+| `frontend/public/favicon.svg`、`index.html` | 补站点图标，消除浏览器 console 的 favicon 404 |
+| `frontend/src/components/ConfirmCard.tsx` | 修复失败态按钮被禁用的问题（`failed` 时允许原地重试） |
+| `.github/workflows/frontend.yml` | 增加 Vitest 与 Playwright 两个 job，E2E 产物（report/trace）按失败上传 |
+| `docs/handoff-member3.md`、`frontend/README.md`、`docs/integration-checklist.md`、`README.md`、`docs/lessons-and-issues.md` | 删除「前端未挂载 / OCR 接口未实现 / 无自动化测试」等过期描述，同步 2026-12-03 验收结果 |
+| `docs/frontend-acceptance.md`、`docs/frontend-slides.md`（新增） | 浏览器验收记录、给成员 1 的产品与交互 PPT 内容 |
+
 ---
 
-## 7. 交接确认
+## 9. 交接确认
 
 | 项目 | 交接人 | 接收人 | 说明 |
 | --- | --- | --- | --- |

@@ -146,7 +146,7 @@ curl.exe -X POST http://127.0.0.1:8000/api/chat \
 
 - [x] 上传 1 张样例小票能拿到 `image_id`（2026-11-27 实测，32 位）
 - [x] 真实 OCR 与桩结果可区分（配置 Key 后为 106.30 / 沙县小吃；未配置为 25.00 / 沙县小吃桩）
-- [ ] 低置信度时前端提示用户核对（待 Agent 核心 在 `_handle_image` 把 `confidence < 0.8` 加入 `needs_review`）
+- [x] 低置信度时前端提示用户核对（前端按 `confidence < 0.8` 判定并展示提示条；`needs_review` 非空时同步标出待补字段，OCR 桩 `0.72` 已验证）
 - [x] `image_id` 为空或服务未注册时有降级提示（`OcrError` 转可读话术；无 Key 走桩）
 
 **排查点**
@@ -182,4 +182,5 @@ curl.exe -X POST http://127.0.0.1:8000/api/chat \
 | 2026-12-01 | C 预算（复现验证） | 成员 4 | 通过 | 「这个月餐饮预算 1500」→ `已设置好：2026年12月餐饮预算 1500.00 元` |
 | 2026-11-27 | D OCR | 成员 4 | 通过（真实视觉模型 + 前端全链路） | 上传 `image_id` 32 位；卡片 106.30 / 沙县小吃 / 2026-11-08；`created=1`；`docs/assets/ocr-integration.png` |
 | 2026-11-27 | 前端全流程 | 成员 3 | 通过（OCR 走桩数据） | pytest 89 passed；API 15 项 / UI 15 项自检全通过；`created=1`、`image_id` 32 位、`source=ocr` |
+| 2026-12-03 | 前端全流程（最终代码） | 成员 3 | 通过（含 OCR 确认） | Vitest 27 passed、Playwright 4 passed（桌面 3 + 移动 1）；console 0 error；pytest 97 passed / 1 skipped；截图 `docs/assets/frontend-{desktop-overview,confirm-card,transactions,stats,budgets,mobile-overview}.png`；记录见 `docs/frontend-acceptance.md` |
 | 2026-12-01 | Docker 复跑 | 成员 4（CI 执行） | 通过 | Compose smoke：构建 + 健康 + 前端托管 + 16 条种子 + OCR 确认 + 重启/重建容器后 17 条持久化；[run 46663998256](https://github.com/KuGua-Gu/gduf-ai-assistant/actions/runs/46663998256)，产物 `compose-smoke-evidence`；步骤见 `docs/docker-repro.md` |

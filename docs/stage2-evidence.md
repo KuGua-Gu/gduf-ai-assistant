@@ -2,7 +2,8 @@
 
 > 负责人：成员 1（陈志恒 · Agent 核心与整体集成）
 > 汇总时间：2026-12-01
-> 口径：后端离线回归、前端构建、Docker/Compose CI、OCR 评测、确认入账幂等五项，全部给出可复现命令与原始结果。
+> 口径：后端离线回归、前端构建、Docker/Compose CI、OCR 评测、确认入账幂等五项，全部给出可复现命令与原始结果。  
+> 2026-12-03 补充：前端自动化测试（Vitest 27 项 + Playwright 4 条）与验收截图已交付，见第 9 节。
 
 ## 1. 总览
 
@@ -20,7 +21,7 @@ CI 在远端 `main` 最新提交（`7367386`）上的四条流水线均为绿色
 | Workflow | Run | 触发 | 结论 |
 | --- | --- | --- | --- |
 | CI（离线回归 + 手动 live） | #27 | push `main`（PR #13 合并） | success |
-| Frontend（类型检查 + 构建） | #15 | push `main` | success |
+| Frontend（类型检查 + 构建） | #15 | push `main` | success（2026-12-03 起同一 workflow 增加 `unit` / `e2e` job） |
 | Docker（镜像构建 + 健康检查） | #18 | push `main` | success |
 | Compose smoke（构建/种子/OCR/持久化） | #5 | push `main` | success |
 
@@ -144,3 +145,18 @@ cd backend; uvicorn app.main:app --port 8000
 python scripts/check_vision.py
 python scripts/eval_ocr.py
 ```
+
+## 9. 前端自动化与验收截图（2026-12-03，成员 3）
+
+```powershell
+cd frontend
+npm ci
+npm run test          # Vitest：27 passed
+npx playwright test   # E2E：4 passed（自动起离线后端 + preview）
+npm run screenshots   # 生成 docs/assets/frontend-*.png
+```
+
+- 单测：`ConfirmCard` 10 项（字段回传/校验/四种状态/修改与删除）、`ChatPage` 7 项（确认状态机/错误重试/上传/新会话）、`client`+`ocr` 10 项。
+- E2E：桌面 3 条（主流程、统计+预算、OCR 确认）+ 移动端 1 条；console 出现 error 即失败，本轮为 0。
+- 截图：桌面总览、确认卡片、账单、统计、预算、移动端总览，均为最终代码 + 真实后端数据。
+- 详细记录：[`docs/frontend-acceptance.md`](frontend-acceptance.md)；PPT 文案：[`docs/frontend-slides.md`](frontend-slides.md)。
