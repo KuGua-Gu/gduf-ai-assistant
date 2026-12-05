@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+import time
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -80,6 +81,7 @@ def main() -> None:
     amount_hits = merchant_hits = date_hits = 0
 
     for case in cases:
+        time.sleep(1)  # 控制请求节奏，避免上游限流导致空响应
         try:
             result = service.recognize(case.image_id)
         except OcrError as exc:
