@@ -30,7 +30,7 @@
 | 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 97 passed、1 skipped |
 | 证据 | 确认入账幂等 | [阶段二证据](stage2-evidence.md) 第 6 节 | 同一卡片 3 次确认 → 账单 +1 |
 | 证据 | 真实模型评测 | `tests/live_report.md`（本地生成，不入库） | 30/30（`glm-5.3-flash`） |
-| 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10；拍照退化 5/5；真实小票待补 |
+| 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10；拍照退化 5/5；真实账单（本地脱敏）5/5 |
 
 ## 2. 仓库审计结果
 

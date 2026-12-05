@@ -17,6 +17,7 @@ import base64
 import json
 import logging
 import re
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -45,9 +46,9 @@ _SYSTEM_PROMPT = """你是一个严谨的票据信息抽取器。用户会给你
 只输出一个 JSON 对象，不要输出解释、不要使用 Markdown 代码块，字段固定为：
 {{"amount": 数字或null, "merchant": "商户名或空串", "occurred_at": "YYYY-MM-DD 或 null", "confidence": 0到1的小数}}
 要求：
-1. amount 只保留数字（元），看不清给 null；
-2. merchant 取最可能的商户名，没有给空串；
-3. occurred_at 取消费日期，无法判断给 null，不要编造；
+1. amount 取实际支付金额（若同时出现订单金额、优惠、实付，取实付），只保留数字（元），看不清给 null；
+2. merchant 取页面中最像店名的名称：优先顶部展示的商户名/品牌名，其次「商户全称」，再从「商品说明」中提取店名，都无法判断给空串；
+3. occurred_at 取「支付时间」（若同时存在退款时间，仍取支付时间），无法判断给 null，不要编造；
 4. confidence 表示你对整体识别的把握，不确定就低于 0.8；
 5. 除以上四个字段外不要输出任何内容。"""
 
@@ -131,6 +132,7 @@ class ReceiptOcrService:
                 if empty_retries >= 1:
                     break
                 empty_retries += 1
+                time.sleep(1.5)
                 messages = [*messages, {"role": "user", "content": "请直接输出约定的 JSON，不要返回空内容。"}]
                 continue
 
@@ -151,6 +153,7 @@ class ReceiptOcrService:
                 logger.warning("image_id=%s ocr parse failed (attempt=%d): %s", image_id, attempt, exc)
                 if parse_failures >= 2:
                     break
+                time.sleep(0.5)
                 messages = [
                     *messages,
                     {"role": "assistant", "content": content or "（空响应）"},

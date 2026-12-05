@@ -16,7 +16,7 @@
 | MVP | 用户路径 | 实现位置 | 状态 |
 | --- | --- | --- | --- |
 | ① 自然语言记账 | 「午饭 25」→ 确认卡片 → 确认入账 | `agent/orchestrator.py`、`agent/tools.py`、`api/chat.py` | 已验证：含多笔、AA、相对日期、缺字段追问 |
-| ② 小票/截图记账 | 上传图片 → OCR 草稿 → 修正 → 确认入账（`source="ocr"`） | `api/ocr.py`、`services/ocr_service.py`、前端上传 | 已验证：合成小票 10/10（金额/商户/日期三项全对） |
+| ② 小票/截图记账 | 上传图片 → OCR 草稿 → 修正 → 确认入账（`source="ocr"`） | `api/ocr.py`、`services/ocr_service.py`、前端上传 | 已验证：合成小票 10/10、拍照退化 5/5、真实账单（本地脱敏）5/5 |
 | ③ 消费统计与图表 | 「这个月餐饮花了多少」/ 账单页筛选 / 分类饼图与趋势图 | `get_stats`、`api/stats.py`、`api/transactions.py`、ECharts | 已验证：统计数字来自 SQL，前端可视化 |
 | ④ 预算管理 | 「这个月吃饭预算 1500」→ 查询剩余与超支提醒 | `set_budget`、`get_budget_status`、`api/budgets.py` | 已验证：类别/总额预算、余额与超支状态 |
 
@@ -334,7 +334,7 @@ python scripts/eval_ocr.py --dir backend/samples/receipts_degraded
 python scripts/mask_receipt_regions.py --image raw.png --out backend/samples/receipts_real/real-01.png --box 20,30,300,40
 ```
 
-评测口径与当前结果见 [`docs/ocr-eval.md`](docs/ocr-eval.md)。
+评测口径与当前结果见 [`docs/ocr-eval.md`](docs/ocr-eval.md)：合成 10/10、拍照退化 5/5、真实账单（本地脱敏）5/5。
 
 前后端联调截图（真实浏览器上传 → 确认卡片 → 账单列表）：[`docs/assets/ocr-integration.png`](docs/assets/ocr-integration.png)。
 
