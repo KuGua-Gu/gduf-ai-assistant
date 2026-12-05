@@ -1,6 +1,6 @@
 # 团队贡献矩阵与 Git 作者说明
 
-> 统计口径：`main` 分支（`a006d72`，2026-11-27）。数据可由 `git shortlog -sn --all --no-merges`、`git log --all --merges` 与 `git log --numstat` 复现。
+> 统计口径：`main` 分支（`dc14478`，2026-12-05）。数据可由 `git shortlog -sn --all --no-merges`、`git log --all --merges` 与 `git log --numstat` 复现。
 > 用途：答辩分工说明、评审核对每位成员的提交归属，避免同一人多个 Git 身份造成「贡献记录混乱」。
 
 ## 1. 成员与负责模块
@@ -26,6 +26,11 @@
 | [#8](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/8) | `docs/model-notes` | docs: 刷新模型名与真实模型验证记录 | 20miaomiao20 | 11-27 | 统一 `glm-5.3-flash` 等模型名，补充真实模型联调记录 |
 | [#9](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/9) | `docs/materials` | docs: 问题与解决记录、联调截图 | 20miaomiao20 | 11-27 | `docs/lessons-and-issues.md`、`docs/assets/ocr-integration.png` |
 | [#10](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/10) | `fix/frontend-lib-and-ocr` | fix(frontend): 恢复 lib 原版并对接 OCR 上传，补静态托管与容器内前端构建 | LiSJie11223 | 11-27 | 前端对接 `/api/ocr/upload`、`dist` 静态托管、容器内前端构建 |
+| [#11](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/11) | `docs/final-delivery-pack` | docs: 完善最终交付材料（README 全栈化 / 贡献矩阵 / 交付清单 / 团队 PPT） | czh1009 | 12-01 | README 全栈化与四项 MVP、贡献矩阵、最终交付清单、团队 PPT 16 页 |
+| [#12](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/12) | `feat/docker-evidence` | feat(health,ci): 健康检查扩展 + Compose 冒烟与持久化证据 | 20miaomiao20 | 12-01 | `/api/health` 增加 `ocr_configured`/`db_writable`；Compose smoke 7 步 + artifact；`docs/docker-repro.md` |
+| [#13](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/13) | `feat/evidence-pack` | test(ocr): 拍照退化鲁棒性评测 + 脱敏工具 + 复现证据页 | 20miaomiao20 | 12-01 | 5 种拍照退化 5/5、`mask_receipt_regions.py`、PPT 第 4 页、团队 PPT 数字修正 |
+| [#14](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/14) | `docs/member2-final-verification` | docs(member2): add final data verification | KuGua-Gu | 12-02 | 数据层最终复核：种子幂等、持久化、一致性、确认入账幂等 |
+| [#15](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/15) | `docs/stale-fixes` | docs: 同步测试基线 97 与交付引用 | 20miaomiao20 | 12-03 | 89→97、交付清单引用、30 秒录屏脚本 |
 
 ## 3. Git 作者身份核对
 
@@ -61,6 +66,7 @@
 | --- | --- | --- | --- |
 | 确认入账幂等设计 | 成员 1 | 成员 2（表结构与唯一索引）、成员 3（回传 `action_id`） | `backend/app/agent/{schemas,orchestrator}.py`、`backend/app/services/transaction_service.py`、`backend/app/db/models.py`、`tests/test_idempotency.py`、[`agent-design.md`](agent-design.md#9-确认入账幂等设计阶段二) |
 | 验证证据汇总 | 成员 1 | 成员 2（业务测试）、成员 3（前端构建）、成员 4（Docker/OCR） | [`stage2-evidence.md`](stage2-evidence.md) |
+| 前端自动化与验收证据 | 成员 3 | 成员 1（PPT 汇总） | `frontend/src/**/*.test.ts(x)`、`frontend/e2e/desktop.spec.ts`、`frontend/e2e/mobile.spec.ts`、`docs/frontend-acceptance.md`、`docs/assets/frontend-*.png` |
 | 模拟答辩组织 | 成员 1 | 全员参与演练 | [`mock-defense.md`](mock-defense.md)（四人讲稿 + 问答库 + 演示脚本） |
 | 最终交付材料 | 成员 1 | 成员 4（仓库审计配合） | README、`agent-design.md`、贡献矩阵、团队 PPT、[`final-delivery-checklist.md`](final-delivery-checklist.md) |
 
