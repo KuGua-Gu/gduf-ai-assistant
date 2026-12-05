@@ -1,7 +1,7 @@
 # 最终交付检查清单与仓库审计
 
 > 负责人：成员 1（整体集成与最终交付）  
-> 审计时间：2026-12-03，对象：`main`（远端 `96f5409` + 阶段二幂等工作区）  
+> 审计时间：2026-12-05，对象：`main`（远端 `dc14478`）  
 > 结论：**可以交付**。仓库为 public、默认分支 `main`、无密钥/数据库/缓存入库；离线回归 97 passed、1 skipped；四条 CI 流水线在 `main` 上均为 success。
 
 ## 1. 交付物清单
@@ -30,21 +30,21 @@
 | 证据 | 离线测试结果 | `pytest tests -q --mock-llm` | 97 passed、1 skipped |
 | 证据 | 确认入账幂等 | [阶段二证据](stage2-evidence.md) 第 6 节 | 同一卡片 3 次确认 → 账单 +1 |
 | 证据 | 真实模型评测 | `tests/live_report.md`（本地生成，不入库） | 30/30（`glm-5.3-flash`） |
-| 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10 |
+| 证据 | OCR 评测 | `docs/ocr-eval.md` | 合成 10 张 10/10；拍照退化 5/5；真实小票待补 |
 
 ## 2. 仓库审计结果
 
 | 检查项 | 方法 | 结果 |
 | --- | --- | --- |
-| 仓库可见性 | 未登录浏览器访问仓库与 PR 页 | **public**，PR #1–#10 均可匿名查看 |
-| 默认分支 | `git branch -a`、`origin/HEAD` | `main`（本地与远端一致，最新 `96f5409`） |
+| 仓库可见性 | 未登录浏览器访问仓库与 PR 页 | **public**，PR #1–#15 均可匿名查看 |
+| 默认分支 | `git branch -a`、`origin/HEAD` | `main`（本地与远端一致，最新 `dc14478`） |
 | 密钥入库 | `git grep -nE 'sk-[A-Za-z0-9]{16,}|<历史 Key 片段>'` | **无命中** |
 | 环境变量文件 | `git ls-files` 检查 `.env` | 仅 `.env.example` 入库，`.env` 被忽略 |
 | 数据库/缓存 | `git ls-files` 检查 `*.db`、`__pycache__`、`.pytest_cache`、`node_modules`、`dist/` | **均未入库** |
 | 二进制体积 | `git ls-tree -r -l` 查 > 2MB 文件 | **无**（最大为小票样例与截图，均在 MB 以内） |
 | 忽略规则 | `.gitignore` | 覆盖 `.env`、`data/`、`*.db`、`node_modules/`、`frontend/dist/`、`tests/live_report.md`；并含 `!frontend/src/lib/` 例外 |
 | CI 流水线 | `.github/workflows/` | `ci.yml`（离线回归 + 手动 live）、`frontend.yml`（构建 + Vitest + Playwright E2E）、`docker.yml`（镜像与健康检查）、`compose-smoke.yml`（构建 + 种子 + OCR + 持久化） |
-| CI 结果 | GitHub Actions（`main` @ `96f5409`） | CI #27、Frontend #15、Docker #18、Compose smoke #5 均 **success** |
+| CI 结果 | GitHub Actions（`main` @ `dc14478`） | CI / Frontend / Docker / Compose smoke 均 **success** |
 | 测试基线 | `pytest tests -q --mock-llm` | 97 passed、1 skipped（约 5 秒） |
 | 前端构建 | `npm ci && npm run build` | 通过（658 modules，实测 13.5s） |
 | 前端测试 | `npm run test` / `npx playwright test` | 27 passed / 4 passed，console 0 error |
