@@ -1,6 +1,6 @@
 # 团队贡献矩阵与 Git 作者说明
 
-> 统计口径：`main` 分支（`dc14478`，2026-12-05）。数据可由 `git shortlog -sn --all --no-merges`、`git log --all --merges` 与 `git log --numstat` 复现。
+> 统计口径：`main` 分支（`e842a0b`，2026-12-06）。数据可由 `git shortlog -sn --all --no-merges`、`git log --all --merges` 与 `git log --numstat` 复现。
 > 用途：答辩分工说明、评审核对每位成员的提交归属，避免同一人多个 Git 身份造成「贡献记录混乱」。
 
 ## 1. 成员与负责模块
@@ -31,6 +31,8 @@
 | [#13](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/13) | `feat/evidence-pack` | test(ocr): 拍照退化鲁棒性评测 + 脱敏工具 + 复现证据页 | 20miaomiao20 | 12-01 | 5 种拍照退化 5/5、`mask_receipt_regions.py`、PPT 第 4 页、团队 PPT 数字修正 |
 | [#14](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/14) | `docs/member2-final-verification` | docs(member2): add final data verification | KuGua-Gu | 12-02 | 数据层最终复核：种子幂等、持久化、一致性、确认入账幂等 |
 | [#15](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/15) | `docs/stale-fixes` | docs: 同步测试基线 97 与交付引用 | 20miaomiao20 | 12-03 | 89→97、交付清单引用、30 秒录屏脚本 |
+| [#16](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/16) | `docs/final-sync` | docs: 最终同步贡献矩阵与交付清单 | 20miaomiao20 | 12-05 | PR #11–#15 补入矩阵、审计对象更新、修正历史 PR 标题乱码 |
+| [#17](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/17) | `feat/real-receipts` | feat(ocr): 5 张真实账单脱敏评测（5/5）与限流退避 | 20miaomiao20 | 12-06 | 真实账单金额/商户/日期 5/5、Prompt 改进、空响应退避与评测节流、文档/PPT 更新 |
 
 ## 3. Git 作者身份核对
 
