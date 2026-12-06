@@ -430,8 +430,8 @@ cd frontend && npm ci && npm run test && npx playwright test
 - 前端浏览器验收记录（截图、步骤、console 结果）：[`docs/frontend-acceptance.md`](docs/frontend-acceptance.md)
 - 前端产品/交互 PPT 内容（给成员 1）：[`docs/frontend-slides.md`](docs/frontend-slides.md)
 - OCR 评测口径与结果：[`docs/ocr-eval.md`](docs/ocr-eval.md)
-- OCR 答辩提纲（3 页 PPT + 演示脚本）：[`docs/ocr-slides.md`](docs/ocr-slides.md)
-- OCR 答辩 PPT（3 页，可并入团队 PPT）：[`docs/assets/ocr-slides.pptx`](docs/assets/ocr-slides.pptx)
+- OCR 答辩提纲（4 页 PPT + 演示脚本）：[`docs/ocr-slides.md`](docs/ocr-slides.md)
+- OCR 答辩 PPT（4 页，可并入团队 PPT）：[`docs/assets/ocr-slides.pptx`](docs/assets/ocr-slides.pptx)
 - 前后端联调截图（上传小票 → 确认卡片 → 入账）：[`docs/assets/ocr-integration.png`](docs/assets/ocr-integration.png)
 - 前端验收截图（总览/确认卡片/账单/统计/预算/移动端）：`docs/assets/frontend-*.png`
 - 问题与解决记录、未完成项：[`docs/lessons-and-issues.md`](docs/lessons-and-issues.md)
@@ -441,7 +441,7 @@ cd frontend && npm ci && npm run test && npx playwright test
 - 团队贡献矩阵与 Git 作者核对：[`docs/team-contributions.md`](docs/team-contributions.md)
 - 最终交付检查清单与仓库审计结果：[`docs/final-delivery-checklist.md`](docs/final-delivery-checklist.md)
 - 成员 2 数据层最终复核：[`docs/member2-data-verification.md`](docs/member2-data-verification.md)
-- 团队答辩 PPT（14 页，含整体目录/架构/Agent/可靠性/总结）：[`docs/assets/team-slides.pptx`](docs/assets/team-slides.pptx)
+- 团队答辩 PPT（16 页，含整体目录/架构/Agent/可靠性/总结）：[`docs/assets/team-slides.pptx`](docs/assets/team-slides.pptx)
 - 在线接口文档：启动后访问 `http://127.0.0.1:8000/docs`
 
 ## 密钥安全说明

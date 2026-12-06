@@ -9,7 +9,7 @@
 
 | 项 | 版本 / 取值 |
 | --- | --- |
-| 操作系统 | Windows 11（`D:\Agents\Π\AI-AssistantProject\gduf-ai-assistant`） |
+| 操作系统 | Windows 11（本地工作区） |
 | Node / npm | v24.16.0 / 11.13.0 |
 | Python | 3.14.6 |
 | 浏览器 | Edge（`channel: msedge`）；CI 使用 Playwright Chromium |

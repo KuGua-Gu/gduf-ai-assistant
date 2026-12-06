@@ -1,16 +1,16 @@
 # 团队贡献矩阵与 Git 作者说明
 
-> 统计口径：`main` 分支（`e842a0b`，2026-12-06）。数据可由 `git shortlog -sn --all --no-merges`、`git log --all --merges` 与 `git log --numstat` 复现。
+> 统计口径：`main` 分支（`106db5c`，2026-12-06）。数据可由 `git shortlog -sn --all --no-merges`、`git log --all --merges` 与 `git log --numstat` 复现。
 > 用途：答辩分工说明、评审核对每位成员的提交归属，避免同一人多个 Git 身份造成「贡献记录混乱」。
 
 ## 1. 成员与负责模块
 
-| 成员 | 姓名 | GitHub | 提交邮箱 | 负责模块 | 主要目录 / 文件 |
-| --- | --- | --- | --- | --- | --- |
-| 成员 1 | 陈志恒（CZH1009） | [@czh1009](https://github.com/czh1009) | 834894961@qq.com | Agent 核心、整体集成与最终交付 | `backend/app/agent/*`、`backend/app/api/chat.py`、`backend/app/services/contracts.py`、`tests/test_agent.py`、`tests/test_contract.py`、`.github/workflows/ci.yml`、`README.md`、`docs/*` |
-| 成员 2 | 古晁诚（KuGua-Gu / Austin_Ku） | [@KuGua-Gu](https://github.com/KuGua-Gu) | 984419662@qq.com | 业务与数据 | `backend/app/services/transaction_service.py`、`backend/app/db/*`、`backend/app/api/{transactions,stats,budgets}.py`、`backend/samples/demo_transactions.csv` |
-| 成员 3 | 李少杰 | [@LiSJie11223](https://github.com/LiSJie11223) | a19806752013@outlook.com / 2503736192@qq.com | 前端交互 | `frontend/*`（四页、确认卡片、图表、构建配置）、`docs/handoff-member3.md` |
-| 成员 4 | 罗勇彬（20miaomiao20） | [@20miaomiao20](https://github.com/20miaomiao20) | 2570467151@qq.com | OCR 与工程 | `backend/app/services/ocr_service.py`、`backend/app/api/ocr.py`、`backend/samples/receipts/*`、`scripts/{eval_ocr,make_receipt_samples,check_vision}.py`、`Dockerfile`、`docker-compose.yml`、`.github/workflows/{docker,frontend}.yml`、`docs/{ocr-eval,ocr-slides,lessons-and-issues}.md` |
+| 成员 | 姓名 | GitHub | 负责模块 | 主要目录 / 文件 |
+| --- | --- | --- | --- | --- |
+| 成员 1 | 陈志恒（CZH1009） | [@czh1009](https://github.com/czh1009) | Agent 核心、整体集成与最终交付 | `backend/app/agent/*`、`backend/app/api/chat.py`、`backend/app/services/contracts.py`、`tests/test_agent.py`、`tests/test_contract.py`、`.github/workflows/ci.yml`、`README.md`、`docs/*` |
+| 成员 2 | 古晁诚（KuGua-Gu / Austin_Ku） | [@KuGua-Gu](https://github.com/KuGua-Gu) | 业务与数据 | `backend/app/services/transaction_service.py`、`backend/app/db/*`、`backend/app/api/{transactions,stats,budgets}.py`、`backend/samples/demo_transactions.csv` |
+| 成员 3 | 李少杰 | [@LiSJie11223](https://github.com/LiSJie11223) | 前端交互 | `frontend/*`（四页、确认卡片、图表、构建配置）、`docs/handoff-member3.md` |
+| 成员 4 | 罗勇彬（20miaomiao20） | [@20miaomiao20](https://github.com/20miaomiao20) | OCR 与工程 | `backend/app/services/ocr_service.py`、`backend/app/api/ocr.py`、`backend/samples/receipts/*`、`scripts/{eval_ocr,make_receipt_samples,check_vision}.py`、`Dockerfile`、`docker-compose.yml`、`.github/workflows/{docker,frontend}.yml`、`docs/{ocr-eval,ocr-slides,lessons-and-issues}.md` |
 
 ## 2. PR 归属与关键贡献
 
@@ -33,21 +33,22 @@
 | [#15](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/15) | `docs/stale-fixes` | docs: 同步测试基线 97 与交付引用 | 20miaomiao20 | 12-03 | 89→97、交付清单引用、30 秒录屏脚本 |
 | [#16](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/16) | `docs/final-sync` | docs: 最终同步贡献矩阵与交付清单 | 20miaomiao20 | 12-05 | PR #11–#15 补入矩阵、审计对象更新、修正历史 PR 标题乱码 |
 | [#17](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/17) | `feat/real-receipts` | feat(ocr): 5 张真实账单脱敏评测（5/5）与限流退避 | 20miaomiao20 | 12-06 | 真实账单金额/商户/日期 5/5、Prompt 改进、空响应退避与评测节流、文档/PPT 更新 |
+| [#18](https://github.com/KuGua-Gu/gduf-ai-assistant/pull/18) | `docs/final-audit` | docs: final audit sync | 20miaomiao20 | 12-06 | 最终审计同步到最新交付状态，补齐贡献矩阵与交付检查引用 |
 
 ## 3. Git 作者身份核对
 
 仓库中存在同一人多种 Git 显示名/邮箱的情况，归属如下（**不是额外成员**）：
 
-| Git 显示名 | 邮箱 | 归属 | 说明 |
-| --- | --- | --- | --- |
-| `CZH1009` | 834894961@qq.com | 成员 1 | 本地提交使用大写显示名 |
-| `czh1009` | 834894961@qq.com | 成员 1 | GitHub 网页端合并 PR 时显示为小写 |
-| `Austin_Ku` | 984419662@qq.com | 成员 2 | 本地提交使用英文显示名 |
-| `KuGua-Gu` | 984419662@qq.com | 成员 2 | 仓库所有者（Owner），Initial commit 与网页端合并 |
-| `李少杰` | a19806752013@outlook.com | 成员 3 | 本地提交 |
-| `Jack` | 2503736192@qq.com | 成员 3 | GitHub 网页端合并 PR #5、#10 时的显示名 |
+| Git 显示名 | 归属 | 说明 |
+| --- | --- | --- |
+| `CZH1009` | 成员 1 | 本地提交使用大写显示名 |
+| `czh1009` | 成员 1 | GitHub 网页端合并 PR 时显示为小写 |
+| `Austin_Ku` | 成员 2 | 本地提交使用英文显示名 |
+| `KuGua-Gu` | 成员 2 | 仓库所有者（Owner），Initial commit 与网页端合并 |
+| `李少杰` | 成员 3 | 本地提交 |
+| `Jack` | 成员 3 | GitHub 网页端合并 PR #5、#10 时的显示名 |
 
-> 建议：成员 3 的两套邮箱/显示名已在 GitHub 账号 `LiSJie11223` 下完成关联；后续提交可统一为 `git config user.name "李少杰"` 与同一邮箱，降低统计歧义。
+> 个人邮箱已从公开文档移除。提交归属以 GitHub 用户名、显示名和 PR 作者为准；成员 3 的两套显示名已关联 GitHub 账号 `LiSJie11223`。
 
 ## 4. 提交与代码量
 

@@ -16,7 +16,7 @@
 | 5 | OCR 评测（真实视觉模型） | **10/10 三项全对** | `python scripts/eval_ocr.py` |
 | 6 | 确认入账幂等（真实服务） | 连续 3 次确认 → 账单只 +1 | 见第 6 节原始输出 |
 
-CI 在远端 `main` 最新提交（`7367386`）上的四条流水线均为绿色：
+CI 在远端 `main` 最新提交（`106db5c`）上的四条流水线均为绿色：
 
 | Workflow | Run | 触发 | 结论 |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ dist/assets/charts-*.js       505.18 kB
 - `Docker` workflow：构建镜像 → 启动容器 → 探针 `GET /api/health` → `POST /api/ocr/upload` 冒烟；
 - `Compose smoke` workflow：`docker compose up --build` → 导入 16 条种子 → OCR 上传/确认 → **重启容器、删除并重建容器后校验数据仍在**。
 
-两条流水线在 `main`（`7367386`）上均返回 success；步骤与持久化证据见远端 `docs/docker-repro.md`。
+两条流水线在 `main`（`106db5c`）上均返回 success；步骤与持久化证据见远端 `docs/docker-repro.md`。
 
 本地可复现命令（需已启动 Docker Desktop）：
 
